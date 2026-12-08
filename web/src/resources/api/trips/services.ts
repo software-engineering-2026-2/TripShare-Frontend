@@ -8,7 +8,6 @@ import {
   mockGetTripActivities,
   mockGetTripDeletionPreview,
   mockGetTrips,
-  mockSearchDestinations,
   mockUpdateTrip,
 } from './mock';
 
@@ -16,28 +15,18 @@ import type {
   CreateTripInput,
   UpdateTripInput,
   Trip,
-  Destination,
   TripDeletionPreview,
   TripActivities,
   TripResponse,
 } from './contract';
 
-const countryNames = new Intl.DisplayNames(['pt-BR'], { type: 'region' });
-
 function toTrip(response: TripResponse): Trip {
   return {
     id: response.id,
-    title: response.title,
-    destination: {
-      id: response.destinationId,
-      city: response.destinationName,
-      region: response.destinationRegion,
-      country:
-        countryNames.of(response.destinationCountryCode) ??
-        response.destinationCountryCode,
-    },
-    startDate: response.startsOn,
-    endDate: response.endsOn,
+    name: response.name,
+    origin: response.origin,
+    startDate: response.startDate,
+    endDate: response.endDate,
     durationDays: response.durationDays,
   };
 }
@@ -105,9 +94,4 @@ export async function deleteTrip(id: string): Promise<void> {
     method: 'DELETE',
     query: { confirm: true },
   });
-}
-
-export function searchDestinations(query: string): Promise<Destination[]> {
-  // TODO(backend): busca de destinos. Em modo real, o formulário recebe um UUID cadastrado.
-  return USE_MOCKS ? mockSearchDestinations(query) : Promise.resolve([]);
 }

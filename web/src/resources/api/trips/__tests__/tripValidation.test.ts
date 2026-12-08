@@ -2,15 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   formatActivityCount,
   formatDayCount,
-  formatFavoriteCount,
   formatItineraryCount,
-  formatDestination,
   formatTripPeriod,
   getTripDays,
-  validateDestination,
   validateEndDate,
+  validateName,
+  validateOrigin,
   validateStartDate,
-  validateTitle,
 } from '../tripValidation';
 
 describe('getTripDays', () => {
@@ -62,48 +60,34 @@ describe('formatActivityCount', () => {
   });
 });
 
-describe('formatDestination', () => {
-  it('junta cidade, região e país', () => {
-    expect(
-      formatDestination({
-        id: 'd1',
-        city: 'Paris',
-        region: 'Île-de-France',
-        country: 'França',
-      }),
-    ).toBe('Paris, Île-de-France, França');
+describe('validateName', () => {
+  it('rejeita nome vazio ou só com espaços', () => {
+    expect(validateName('')).toBe('Informe o nome da viagem.');
+    expect(validateName('   ')).toBe('Informe o nome da viagem.');
   });
 
-  it('ignora partes vazias', () => {
-    expect(
-      formatDestination({
-        id: 'd1',
-        city: 'Singapura',
-        region: '',
-        country: 'Singapura',
-      }),
-    ).toBe('Singapura, Singapura');
+  it('rejeita nome acima de 120 caracteres', () => {
+    expect(validateName('a'.repeat(121))).toBe(
+      'O nome deve ter no máximo 120 caracteres.',
+    );
+  });
+
+  it('aceita nome preenchido', () => {
+    expect(validateName('Férias em família')).toBeUndefined();
+    expect(validateName('a'.repeat(120))).toBeUndefined();
   });
 });
 
-describe('validateTitle', () => {
-  it('rejeita título vazio ou só com espaços', () => {
-    expect(validateTitle('')).toBe('Informe o título da viagem.');
-    expect(validateTitle('   ')).toBe('Informe o título da viagem.');
+describe('validateOrigin', () => {
+  it('aceita origem vazia, pois é opcional', () => {
+    expect(validateOrigin('')).toBeUndefined();
+    expect(validateOrigin('Campina Grande')).toBeUndefined();
   });
 
-  it('aceita título preenchido', () => {
-    expect(validateTitle('Férias em família')).toBeUndefined();
-  });
-});
-
-describe('validateDestination', () => {
-  it('rejeita destino vazio', () => {
-    expect(validateDestination(' ')).toBe('Informe o destino.');
-  });
-
-  it('aceita destino preenchido', () => {
-    expect(validateDestination('Rio de Janeiro')).toBeUndefined();
+  it('rejeita origem acima de 120 caracteres', () => {
+    expect(validateOrigin('a'.repeat(121))).toBe(
+      'A origem deve ter no máximo 120 caracteres.',
+    );
   });
 });
 
@@ -141,8 +125,5 @@ describe('contagens do resumo de exclusão', () => {
     expect(formatItineraryCount(0)).toBe('0 roteiros');
     expect(formatItineraryCount(1)).toBe('1 roteiro');
     expect(formatItineraryCount(2)).toBe('2 roteiros');
-    expect(formatFavoriteCount(0)).toBe('0 favoritos');
-    expect(formatFavoriteCount(1)).toBe('1 favorito');
-    expect(formatFavoriteCount(2)).toBe('2 favoritos');
   });
 });

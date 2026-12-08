@@ -10,13 +10,8 @@ afterEach(cleanup);
 
 const trip = {
   id: '1',
-  title: 'Férias de verão',
-  destination: {
-    id: 'd1',
-    city: 'Rio de Janeiro',
-    region: 'Rio de Janeiro',
-    country: 'Brasil',
-  },
+  name: 'Férias de verão',
+  origin: null,
   startDate: '2027-01-10',
   endDate: '2027-01-20',
   durationDays: 11,
@@ -32,10 +27,11 @@ const preview = {
   content: [
     {
       id: 'it-1',
-      title: 'Primeiro roteiro',
-      published: true,
-      favoriteCount: 4,
-      inRanking: true,
+      name: 'Primeiro roteiro',
+      startDate: '2027-01-10',
+      endDate: '2027-01-12',
+      dayCount: 3,
+      activityCount: 5,
     },
   ],
   page: 0,
@@ -84,11 +80,13 @@ describe('DeleteTripDialog', () => {
     const { user, props } = renderDialog();
 
     expect(
-      screen.getByText('Serão removidos 3 roteiros e seus vínculos.'),
+      screen.getByText(
+        'Serão removidos 3 roteiros, com seus dias e atividades.',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Primeiro roteiro · Público · 4 favoritos · Visível no ranking/,
+        'Primeiro roteiro · 10/01/2027 – 12/01/2027 · 3 dias · 5 atividades',
       ),
     ).toBeInTheDocument();
     expect(
@@ -112,9 +110,7 @@ describe('DeleteTripDialog', () => {
     });
 
     expect(
-      screen.getByText(
-        'Esta viagem não tem roteiros, publicações nem favoritos.',
-      ),
+      screen.getByText('Esta viagem não tem roteiros cadastrados.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(

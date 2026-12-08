@@ -11,8 +11,10 @@ import type {
 } from '../../../resources/api/trips/contract';
 import { getTripAccessErrorMessage } from '../../../resources/api/trips/tripAccessError';
 import {
-  formatFavoriteCount,
+  formatActivityCount,
+  formatDayCount,
   formatItineraryCount,
+  formatTripPeriod,
 } from '../../../resources/api/trips/tripValidation';
 
 interface DeleteTripDialogProps {
@@ -57,7 +59,7 @@ export default function DeleteTripDialog({
       onClose={onCancel}
     >
       <h2 className="my-trips__modal-title" id="delete-trip-title">
-        Excluir {trip.title}?
+        Excluir {trip.name}?
       </h2>
 
       <div className="trip-delete" id="delete-trip-description">
@@ -131,21 +133,22 @@ function DeletionPreview({
   isDeleting: boolean;
 }) {
   if (preview.totalElements === 0) {
-    return <p>Esta viagem não tem roteiros, publicações nem favoritos.</p>;
+    return <p>Esta viagem não tem roteiros cadastrados.</p>;
   }
 
   return (
     <>
       <p>
-        Serão removidos {formatItineraryCount(preview.totalElements)} e seus
-        vínculos.
+        Serão removidos {formatItineraryCount(preview.totalElements)}, com seus
+        dias e atividades.
       </p>
       <ul className="trip-delete__list">
         {preview.content.map((itinerary) => (
           <li key={itinerary.id}>
-            {itinerary.title} · {itinerary.published ? 'Público' : 'Privado'} ·{' '}
-            {formatFavoriteCount(itinerary.favoriteCount)}
-            {itinerary.inRanking && ' · Visível no ranking'}
+            {itinerary.name} ·{' '}
+            {formatTripPeriod(itinerary.startDate, itinerary.endDate)} ·{' '}
+            {formatDayCount(itinerary.dayCount)} ·{' '}
+            {formatActivityCount(itinerary.activityCount)}
           </li>
         ))}
       </ul>

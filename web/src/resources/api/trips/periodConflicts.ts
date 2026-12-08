@@ -1,60 +1,45 @@
 import { ApiError, getApiMessage } from '../../client/http';
 
-// Dia fora do novo período que já tem atividades (PATCH /trips/{id} responde 409).
-export interface DayConflict {
-  dayNumber: number;
-  activityCount: number;
+// Itinerário que ficaria fora do novo período (PATCH /trips/{id} responde 409).
+export interface ItineraryConflict {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
 }
-
-// Escolha para um dia em conflito, enviada em `resolutions` no PATCH /trips/{id}.
-export type DayResolution =
-  | { dayNumber: number; action: 'MOVE'; targetDay: number }
-  | { dayNumber: number; action: 'REMOVE' };
 
 // Mensagem do back-end para TripException.INVALID_PERIOD (o 400 também cobre corpo inválido).
 const INVALID_PERIOD_MESSAGE = 'End date cannot be before start date';
 
-export const INVALID_RESOLUTIONS_MESSAGE = 'Invalid day resolutions';
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function isPublicItineraryConflict(error: unknown): boolean {
+function isItineraryConflict(item: unknown): item is ItineraryConflict {
+  if (!item || typeof item !== 'object') return false;
+  const { id, name, startDate, endDate } = item as Record<string, unknown>;
   return (
-    error instanceof ApiError &&
-    error.status === 409 &&
-    getApiMessage(error) ===
-      'A public itinerary needs an activity with an identified location'
+    typeof id === 'string' &&
+    typeof name === 'string' &&
+    typeof startDate === 'string' &&
+    DATE_PATTERN.test(startDate) &&
+    typeof endDate === 'string' &&
+    DATE_PATTERN.test(endDate)
   );
 }
 
-function isBadRequestWithMessage(error: unknown, message: string): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status === 400 &&
-    getApiMessage(error) === message
-  );
-}
-
-export function getPeriodConflicts(error: unknown): DayConflict[] | null {
+export function getPeriodConflicts(error: unknown): ItineraryConflict[] | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const conflicts = (error.body as { conflicts?: DayConflict[] } | null)
-    ?.conflicts;
+  const conflicts = (error.body as { conflicts?: unknown } | null)?.conflicts;
   return Array.isArray(conflicts) &&
     conflicts.length > 0 &&
-    conflicts.every(
-      (item) =>
-        item &&
-        Number.isInteger(item.dayNumber) &&
-        item.dayNumber > 0 &&
-        Number.isInteger(item.activityCount) &&
-        item.activityCount > 0,
-    )
+    conflicts.every(isItineraryConflict)
     ? conflicts
     : null;
 }
 
 export function isInvalidPeriodError(error: unknown): boolean {
-  return isBadRequestWithMessage(error, INVALID_PERIOD_MESSAGE);
-}
-
-export function isInvalidResolutionError(error: unknown): boolean {
-  return isBadRequestWithMessage(error, INVALID_RESOLUTIONS_MESSAGE);
+  return (
+    error instanceof ApiError &&
+    error.status === 400 &&
+    getApiMessage(error) === INVALID_PERIOD_MESSAGE
+  );
 }

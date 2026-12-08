@@ -1,5 +1,3 @@
-import type { Destination } from './contract';
-
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 export const END_BEFORE_START_MESSAGE =
@@ -33,11 +31,7 @@ export function getTripDays(
   return Math.round(difference / DAY_IN_MS) + 1;
 }
 
-export function formatTripPeriod(
-  startDate: string | null,
-  endDate: string | null,
-): string {
-  if (!startDate || !endDate) return 'Sem datas definidas';
+export function formatTripPeriod(startDate: string, endDate: string): string {
   if (startDate === endDate) {
     return formatDate(startDate);
   }
@@ -57,27 +51,24 @@ export function formatItineraryCount(count: number): string {
   return count === 1 ? '1 roteiro' : `${count} roteiros`;
 }
 
-export function formatFavoriteCount(count: number): string {
-  return count === 1 ? '1 favorito' : `${count} favoritos`;
-}
+// Limite de name e origin no back-end, validado antes de trim().
+export const TRIP_TEXT_MAX_LENGTH = 120;
 
-export function formatDestination(destination: Destination): string {
-  return [destination.city, destination.region, destination.country]
-    .filter(Boolean)
-    .join(', ');
-}
-
-export function validateTitle(value: string): string | undefined {
+export function validateName(value: string): string | undefined {
   if (!value.trim()) {
-    return 'Informe o título da viagem.';
+    return 'Informe o nome da viagem.';
+  }
+
+  if (value.length > TRIP_TEXT_MAX_LENGTH) {
+    return `O nome deve ter no máximo ${TRIP_TEXT_MAX_LENGTH} caracteres.`;
   }
 
   return undefined;
 }
 
-export function validateDestination(value: string): string | undefined {
-  if (!value.trim()) {
-    return 'Informe o destino.';
+export function validateOrigin(value: string): string | undefined {
+  if (value.length > TRIP_TEXT_MAX_LENGTH) {
+    return `A origem deve ter no máximo ${TRIP_TEXT_MAX_LENGTH} caracteres.`;
   }
 
   return undefined;

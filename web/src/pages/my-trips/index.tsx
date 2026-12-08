@@ -16,7 +16,6 @@ import {
   useTripDeletionPreview,
   useTrips,
 } from '../../resources/api/trips/useTrips';
-import { searchDestinations } from '../../resources/api/trips/services';
 import type {
   CreateTripInput,
   Trip,
@@ -138,7 +137,6 @@ export default function MyTripsPage() {
               ? { trip: editingTrip, onSubmit: handleUpdateTrip }
               : { onSubmit: handleCreateTrip })}
             onCancel={closeForm}
-            onSearchDestinations={searchDestinations}
           />
         </Modal>
       )}

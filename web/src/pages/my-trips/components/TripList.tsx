@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { Trip } from '../../../resources/api/trips/contract';
 import {
   formatDayCount,
-  formatDestination,
   formatTripPeriod,
 } from '../../../resources/api/trips/tripValidation';
 
@@ -49,8 +48,8 @@ export default function TripList({
       {trips.map((trip) => (
         <li className="trip-card card-surface" key={trip.id}>
           <div className="trip-card__destination">
-            <span>{trip.destination.country}</span>
-            <strong>{trip.destination.city}</strong>
+            <span>{trip.origin ? 'Saindo de' : 'Origem'}</span>
+            <strong>{trip.origin ?? 'A definir'}</strong>
             <svg viewBox="0 0 280 100" fill="none" aria-hidden="true">
               <path
                 d="M-10 84C80-40 110 160 200 50S260 14 300 20"
@@ -63,11 +62,8 @@ export default function TripList({
           </div>
           <div className="trip-card__body">
             <div className="trip-card__header">
-              <h2 className="trip-card__title">{trip.title}</h2>
+              <h2 className="trip-card__title">{trip.name}</h2>
             </div>
-            <p className="trip-card__info">
-              {formatDestination(trip.destination)}
-            </p>
             <div className="trip-card__period">
               <p className="trip-card__info">
                 {formatTripPeriod(trip.startDate, trip.endDate)}
@@ -80,7 +76,7 @@ export default function TripList({
               <Link
                 className="trip-card__explore-link"
                 to={routes.trip(trip.id)}
-                aria-label={`Explorar viagem ${trip.title}`}
+                aria-label={`Explorar viagem ${trip.name}`}
               >
                 Explorar viagem <span aria-hidden="true">↗</span>
               </Link>
@@ -88,7 +84,7 @@ export default function TripList({
                 <button
                   className="form-button button-secondary trip-card__edit-button"
                   type="button"
-                  aria-label={`Editar viagem ${trip.title}`}
+                  aria-label={`Editar viagem ${trip.name}`}
                   onClick={() => onEditTrip(trip)}
                 >
                   Editar
@@ -96,7 +92,7 @@ export default function TripList({
                 <button
                   className="form-button button-secondary trip-card__delete-button"
                   type="button"
-                  aria-label={`Excluir viagem ${trip.title}`}
+                  aria-label={`Excluir viagem ${trip.name}`}
                   onClick={() => onDeleteTrip(trip)}
                 >
                   Excluir

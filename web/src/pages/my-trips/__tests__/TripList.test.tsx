@@ -10,21 +10,16 @@ afterEach(cleanup);
 const trips: Trip[] = [
   {
     id: '1',
-    title: 'Férias de verão',
-    destination: {
-      id: 'd1',
-      city: 'Rio de Janeiro',
-      region: 'Rio de Janeiro',
-      country: 'Brasil',
-    },
+    name: 'Férias de verão',
+    origin: 'Campina Grande',
     startDate: '2027-01-10',
     endDate: '2027-01-20',
     durationDays: 11,
   },
   {
     id: '2',
-    title: 'Bate e volta',
-    destination: { id: 'd2', city: 'Lisboa', region: '', country: 'Portugal' },
+    name: 'Bate e volta',
+    origin: null,
     startDate: '2027-07-01',
     endDate: '2027-07-01',
     durationDays: 1,
@@ -67,7 +62,7 @@ describe('TripList', () => {
     expect(onNewTrip).toHaveBeenCalledTimes(1);
   });
 
-  it('lista as viagens com destino, período e duração', () => {
+  it('lista as viagens com origem, período e duração', () => {
     renderTripList();
 
     const items = screen.getAllByRole('listitem');
@@ -76,13 +71,12 @@ describe('TripList', () => {
     expect(
       screen.getByRole('heading', { name: 'Férias de verão' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Rio de Janeiro, Rio de Janeiro, Brasil'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Saindo de')).toBeInTheDocument();
+    expect(screen.getByText('Campina Grande')).toBeInTheDocument();
     expect(screen.getByText('10/01/2027 – 20/01/2027')).toBeInTheDocument();
     expect(screen.getByText('11 dias')).toBeInTheDocument();
 
-    expect(screen.getByText('Lisboa, Portugal')).toBeInTheDocument();
+    expect(screen.getByText('A definir')).toBeInTheDocument();
     expect(screen.getByText('01/07/2027')).toBeInTheDocument();
     expect(screen.getByText('1 dia')).toBeInTheDocument();
     expect(

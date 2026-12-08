@@ -15,29 +15,25 @@ import {
   getTripActivities,
   getTripDeletionPreview,
   getTrips,
-  searchDestinations,
   updateTrip,
 } from '../services';
 
 const response = {
   id: 'trip-1',
   userId: 'user-1',
-  destinationId: 'dest-1',
-  destinationName: 'Lisboa',
-  destinationRegion: null,
-  destinationCountryCode: 'PT',
-  title: 'Mochilão',
-  startsOn: null,
-  endsOn: null,
+  name: 'Mochilão',
+  origin: null,
+  startDate: '2027-07-01',
+  endDate: '2027-07-15',
   durationDays: 15,
   createdAt: '2026-11-03T12:00:00Z',
   updatedAt: '2026-11-03T12:00:00Z',
 };
 
 const input = {
-  title: response.title,
-  destinationId: response.destinationId,
-  durationDays: response.durationDays,
+  name: response.name,
+  startDate: response.startDate,
+  endDate: response.endDate,
 };
 const fetchMock = vi.fn();
 
@@ -60,24 +56,18 @@ describe('contrato de viagens', () => {
     await expect(getTrips()).resolves.toEqual([]);
     await expect(getTrip('trip-1')).resolves.toBeNull();
     await expect(getTripActivities('trip-1')).resolves.toBeNull();
-    await expect(searchDestinations('Lisboa')).resolves.toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(getIdTokenMock).not.toHaveBeenCalled();
   });
 
-  it('envia a criação com Bearer e duração, preservando a nulabilidade da resposta', async () => {
+  it('envia a criação com Bearer e período, preservando a origem nula da resposta', async () => {
     respond(201, response);
     await expect(createTrip(input)).resolves.toEqual({
       id: 'trip-1',
-      title: 'Mochilão',
-      destination: {
-        id: 'dest-1',
-        city: 'Lisboa',
-        region: null,
-        country: 'Portugal',
-      },
-      startDate: null,
-      endDate: null,
+      name: 'Mochilão',
+      origin: null,
+      startDate: '2027-07-01',
+      endDate: '2027-07-15',
       durationDays: 15,
     });
 
@@ -93,16 +83,9 @@ describe('contrato de viagens', () => {
     expect(JSON.parse(options.body)).toEqual(input);
   });
 
-  it('envia PATCH parcial preservando campos omitidos, null e resoluções', async () => {
+  it('envia PATCH parcial preservando campos omitidos, null e origem vazia', async () => {
     respond(200, response);
-    const patch = {
-      startsOn: null,
-      durationDays: 12,
-      resolutions: [
-        { dayNumber: 15, action: 'REMOVE' as const },
-        { dayNumber: 14, action: 'MOVE' as const, targetDay: 10 },
-      ],
-    };
+    const patch = { startDate: null, endDate: '2027-07-12', origin: '' };
     await updateTrip('trip/id', patch);
 
     const [url, options] = fetchMock.mock.calls[0];
@@ -114,12 +97,20 @@ describe('contrato de viagens', () => {
   it('propaga status e corpo do erro sem mascarar o conflito', async () => {
     const body = {
       status: 409,
-      message: 'Cannot shorten trip',
-      conflicts: [{ dayNumber: 15, activityCount: 2 }],
+      message:
+        'Cannot change trip period: itineraries fall outside the new period',
+      conflicts: [
+        {
+          id: 'itinerary-1',
+          name: 'Porto',
+          startDate: '2027-07-13',
+          endDate: '2027-07-15',
+        },
+      ],
     };
     respond(409, body);
     await expect(
-      updateTrip('trip-1', { durationDays: 12 }),
+      updateTrip('trip-1', { endDate: '2027-07-12' }),
     ).rejects.toMatchObject({ name: 'ApiError', status: 409, body });
   });
 

@@ -1,45 +1,38 @@
-import type { DayResolution } from './periodConflicts';
 import type { ApiPage } from '../../client/http';
 
-export interface Destination {
-  id: string;
-  city: string;
-  region: string | null;
-  country: string;
-}
-
+// Contrato v2.0: a viagem tem nome, origem e período obrigatório; as paradas são itinerários.
 export interface Trip {
   id: string;
-  title: string;
-  destination: Destination;
-  startDate: string | null;
-  endDate: string | null;
+  name: string;
+  origin: string | null;
+  startDate: string;
+  endDate: string;
   durationDays: number;
 }
 
-interface TripFields {
-  title: string;
-  destinationId: string;
-  startsOn: string | null;
-  endsOn: string | null;
-  durationDays: number | null;
+export interface CreateTripInput {
+  name: string;
+  origin?: string | null;
+  startDate: string;
+  endDate: string;
 }
 
-export type CreateTripInput = Pick<TripFields, 'title' | 'destinationId'> &
-  Partial<Pick<TripFields, 'startsOn' | 'endsOn' | 'durationDays'>>;
-
+// Campos ausentes ou null preservam o valor atual; origin vazio remove a origem.
 export type UpdateTripInput = Partial<{
-  [Field in keyof TripFields]: TripFields[Field] | null;
-}> & {
-  resolutions?: DayResolution[] | null;
-};
+  name: string | null;
+  origin: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}>;
 
+// Itinerário (parada) removido junto com a viagem.
 export interface ItineraryImpact {
   id: string;
-  title: string;
-  published: boolean;
-  favoriteCount: number;
-  inRanking: boolean;
+  name: string;
+  startDate: string;
+  endDate: string;
+  dayCount: number;
+  activityCount: number;
 }
 
 export type TripDeletionPreview = ApiPage<ItineraryImpact>;
@@ -68,13 +61,10 @@ export interface TripActivities {
 export interface TripResponse {
   id: string;
   userId: string;
-  destinationId: string;
-  destinationName: string;
-  destinationRegion: string | null;
-  destinationCountryCode: string;
-  title: string;
-  startsOn: string | null;
-  endsOn: string | null;
+  name: string;
+  origin: string | null;
+  startDate: string;
+  endDate: string;
   durationDays: number;
   createdAt: string;
   updatedAt: string;
