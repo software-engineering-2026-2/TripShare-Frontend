@@ -1,13 +1,8 @@
-import {
-  INVALID_RESOLUTIONS_MESSAGE,
-  type DayConflict,
-  type DayResolution,
-} from './periodConflicts';
+import type { ItineraryConflict } from './periodConflicts';
 import { getTripDays } from './tripValidation';
 import { ApiError } from '../../client/http';
 import type {
   CreateTripInput,
-  Destination,
   Trip,
   TripActivities,
   TripActivity,
@@ -16,52 +11,19 @@ import type {
   UpdateTripInput,
 } from './contract';
 
-const destinations: Destination[] = [
-  {
-    id: '3f1c2a9e-1b7d-4c8e-9a01-0d5e6f7a8b01',
-    city: 'Rio de Janeiro',
-    region: 'Rio de Janeiro',
-    country: 'Brasil',
-  },
-  {
-    id: '3f1c2a9e-1b7d-4c8e-9a01-0d5e6f7a8b02',
-    city: 'São Paulo',
-    region: 'São Paulo',
-    country: 'Brasil',
-  },
-  {
-    id: '3f1c2a9e-1b7d-4c8e-9a01-0d5e6f7a8b03',
-    city: 'Lisboa',
-    region: 'Lisboa',
-    country: 'Portugal',
-  },
-  {
-    id: '3f1c2a9e-1b7d-4c8e-9a01-0d5e6f7a8b04',
-    city: 'Paris',
-    region: 'Île-de-France',
-    country: 'França',
-  },
-  {
-    id: '3f1c2a9e-1b7d-4c8e-9a01-0d5e6f7a8b05',
-    city: 'Paris',
-    region: 'Texas',
-    country: 'Estados Unidos',
-  },
-];
-
 const trips: Trip[] = [
   {
     id: '1',
-    title: 'Férias de verão',
-    destination: destinations[0],
+    name: 'Férias de verão',
+    origin: 'Campina Grande',
     startDate: '2027-01-10',
     endDate: '2027-01-20',
     durationDays: 11,
   },
   {
     id: '2',
-    title: 'Mochilão na Europa',
-    destination: destinations[2],
+    name: 'Mochilão na Europa',
+    origin: null,
     startDate: '2027-07-01',
     endDate: '2027-07-15',
     durationDays: 15,
@@ -114,33 +76,32 @@ const plannedActivitiesByTrip: Record<string, TripActivity[]> = {
   ],
 };
 
-// Atividades já planejadas por dia da viagem (número do dia -> quantidade).
-const activitiesByTrip: Record<string, Record<number, number>> = {
-  '1': { 9: 2, 11: 1 },
-};
-
+// Itinerários (paradas) de cada viagem; usados na prévia de exclusão e nos conflitos de período.
 const itinerariesByTrip: Record<string, ItineraryImpact[]> = {
   '1': [
     {
       id: '1',
-      title: 'Centro histórico',
-      published: true,
-      favoriteCount: 4,
-      inRanking: true,
+      name: 'Centro histórico',
+      startDate: '2027-01-10',
+      endDate: '2027-01-12',
+      dayCount: 3,
+      activityCount: 8,
     },
     {
       id: '2',
-      title: 'Praias',
-      published: false,
-      favoriteCount: 0,
-      inRanking: false,
+      name: 'Praias',
+      startDate: '2027-01-13',
+      endDate: '2027-01-17',
+      dayCount: 5,
+      activityCount: 7,
     },
     {
       id: '3',
-      title: 'Trilhas',
-      published: false,
-      favoriteCount: 0,
-      inRanking: false,
+      name: 'Trilhas',
+      startDate: '2027-01-18',
+      endDate: '2027-01-20',
+      dayCount: 3,
+      activityCount: 0,
     },
   ],
 };
@@ -177,24 +138,28 @@ export async function mockGetTripActivities(
   return { lodging, activities: plannedActivitiesByTrip[tripId] ?? [] };
 }
 
-function findDestination(id: string): Destination {
-  const destination = destinations.find((item) => item.id === id);
-  if (!destination)
-    throw new ApiError(404, { status: 404, message: 'Destination not found' });
-  return destination;
+// Mesmo tratamento do back-end: texto salvo com trim() e origem vazia como null.
+function normalizeOrigin(origin: string | null | undefined): string | null {
+  return origin?.trim() || null;
+}
+
+function invalidPeriod() {
+  return new ApiError(400, {
+    status: 400,
+    message: 'End date cannot be before start date',
+  });
 }
 
 export async function mockCreateTrip(input: CreateTripInput): Promise<Trip> {
   await wait(500);
-  const startDate = input.startsOn ?? null;
-  const endDate = input.endsOn ?? null;
+  if (input.endDate < input.startDate) throw invalidPeriod();
   const trip: Trip = {
     id: String(Date.now()),
-    title: input.title,
-    destination: findDestination(input.destinationId),
-    startDate,
-    endDate,
-    durationDays: input.durationDays ?? getTripDays(startDate, endDate),
+    name: input.name.trim(),
+    origin: normalizeOrigin(input.origin),
+    startDate: input.startDate,
+    endDate: input.endDate,
+    durationDays: getTripDays(input.startDate, input.endDate),
   };
   trips.push(trip);
   return trip;
@@ -209,96 +174,42 @@ export async function mockUpdateTrip(
   if (index === -1) throw tripNotFound();
 
   const current = trips[index];
-  const startDate = input.startsOn ?? current.startDate;
-  let endDate = input.endsOn ?? current.endDate;
-  if (
-    startDate &&
-    !input.startsOn &&
-    !input.endsOn &&
-    input.durationDays != null
-  ) {
-    const end = new Date(`${startDate}T00:00:00Z`);
-    end.setUTCDate(end.getUTCDate() + input.durationDays - 1);
-    endDate = end.toISOString().slice(0, 10);
-  }
+  const startDate = input.startDate ?? current.startDate;
+  const endDate = input.endDate ?? current.endDate;
+  if (endDate < startDate) throw invalidPeriod();
 
-  const newDuration =
-    input.durationDays ??
-    (startDate && endDate
-      ? getTripDays(startDate, endDate)
-      : current.durationDays);
-  const destination = input.destinationId
-    ? findDestination(input.destinationId)
-    : current.destination;
-  const conflicts: DayConflict[] = Object.entries(activitiesByTrip[id] ?? {})
-    .map(([day, count]) => ({ dayNumber: Number(day), activityCount: count }))
-    .filter((conflict) => conflict.dayNumber > newDuration);
-
-  const { resolutions } = input;
+  // Igual a TripService.updateTrip: nada é movido; itinerários fora do período bloqueiam a edição.
+  const conflicts: ItineraryConflict[] = (itinerariesByTrip[id] ?? [])
+    .filter(
+      (itinerary) =>
+        itinerary.startDate < startDate || itinerary.endDate > endDate,
+    )
+    .map(({ id: itineraryId, name, startDate: start, endDate: end }) => ({
+      id: itineraryId,
+      name,
+      startDate: start,
+      endDate: end,
+    }));
 
   if (conflicts.length > 0) {
-    if (!resolutions?.length) {
-      throw new ApiError(409, {
-        status: 409,
-        message:
-          'Cannot shorten trip: activities exist on days outside the new period',
-        conflicts,
-      });
-    }
-
-    if (!areValidResolutions(conflicts, resolutions, newDuration)) {
-      throw new ApiError(400, {
-        status: 400,
-        message: INVALID_RESOLUTIONS_MESSAGE,
-      });
-    }
-
-    applyResolutions(activitiesByTrip[id], resolutions);
+    throw new ApiError(409, {
+      status: 409,
+      message:
+        'Cannot change trip period: itineraries fall outside the new period',
+      conflicts,
+    });
   }
 
   trips[index] = {
     id,
-    title: input.title ?? current.title,
-    destination,
+    name: input.name?.trim() ?? current.name,
+    origin:
+      input.origin == null ? current.origin : normalizeOrigin(input.origin),
     startDate,
     endDate,
-    durationDays: newDuration,
+    durationDays: getTripDays(startDate, endDate),
   };
   return trips[index];
-}
-
-// Mesmas regras de TripService.validateResolutions: uma escolha por dia em conflito.
-function areValidResolutions(
-  conflicts: DayConflict[],
-  resolutions: DayResolution[],
-  newDuration: number,
-): boolean {
-  const days = new Set(resolutions.map((resolution) => resolution.dayNumber));
-  return (
-    days.size === resolutions.length &&
-    resolutions.length === conflicts.length &&
-    conflicts.every((conflict) => days.has(conflict.dayNumber)) &&
-    resolutions.every(
-      (resolution) =>
-        resolution.action === 'REMOVE' ||
-        (resolution.targetDay >= 1 && resolution.targetDay <= newDuration),
-    )
-  );
-}
-
-function applyResolutions(
-  activities: Record<number, number>,
-  resolutions: DayResolution[],
-) {
-  resolutions.forEach((resolution) => {
-    const count = activities[resolution.dayNumber];
-    delete activities[resolution.dayNumber];
-
-    if (resolution.action === 'MOVE') {
-      activities[resolution.targetDay] =
-        (activities[resolution.targetDay] ?? 0) + count;
-    }
-  });
 }
 
 export async function mockGetTripDeletionPreview(
@@ -335,16 +246,5 @@ export async function mockDeleteTrip(id: string): Promise<void> {
 
   trips.splice(index, 1);
   delete itinerariesByTrip[id];
-  delete activitiesByTrip[id];
   delete plannedActivitiesByTrip[id];
-}
-
-export async function mockSearchDestinations(
-  query: string,
-): Promise<Destination[]> {
-  await wait(300);
-  const search = query.trim().toLowerCase();
-  return destinations.filter((destination) =>
-    destination.city.toLowerCase().includes(search),
-  );
 }

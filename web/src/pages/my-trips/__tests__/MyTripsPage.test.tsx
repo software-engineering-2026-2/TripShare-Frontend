@@ -24,18 +24,12 @@ vi.mock('../../../resources/auth/flow', () => ({
   getIdToken: vi.fn().mockResolvedValue('firebase-id-token'),
 }));
 
-const destinationId = '20000000-0000-0000-0000-000000000001';
 const tripId = '40000000-0000-0000-0000-000000000001';
 const uid = 'firebase-uid';
 const trip: Trip = {
   id: tripId,
-  title: 'Mochilão',
-  destination: {
-    id: destinationId,
-    city: 'Lisboa',
-    region: 'Lisboa',
-    country: 'Portugal',
-  },
+  name: 'Mochilão',
+  origin: 'Campina Grande',
   startDate: '2027-07-01',
   endDate: '2027-07-15',
   durationDays: 15,
@@ -45,13 +39,10 @@ function tripResponse(fields: object = {}) {
   return {
     id: trip.id,
     userId: '10000000-0000-0000-0000-000000000001',
-    destinationId,
-    destinationName: 'Lisboa',
-    destinationRegion: 'Lisboa',
-    destinationCountryCode: 'PT',
-    title: trip.title,
-    startsOn: trip.startDate,
-    endsOn: trip.endDate,
+    name: trip.name,
+    origin: trip.origin,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
     durationDays: trip.durationDays,
     createdAt: '2026-11-03T12:00:00Z',
     updatedAt: '2026-11-03T12:00:00Z',
@@ -63,10 +54,11 @@ const preview = {
   content: [
     {
       id: 'it-1',
-      title: 'Roteiro antigo',
-      published: true,
-      favoriteCount: 4,
-      inRanking: true,
+      name: 'Roteiro antigo',
+      startDate: '2027-07-01',
+      endDate: '2027-07-03',
+      dayCount: 3,
+      activityCount: 4,
     },
   ],
   page: 0,
@@ -123,8 +115,7 @@ async function openFormForCreate() {
   const user = renderPage();
   await user.click(screen.getByRole('button', { name: 'Nova viagem' }));
   const dialog = within(screen.getByRole('dialog'));
-  await user.type(dialog.getByLabelText('Título'), 'Mochilão');
-  await user.type(dialog.getByLabelText('Destino'), destinationId);
+  await user.type(dialog.getByLabelText('Nome'), 'Mochilão');
   return { user, dialog };
 }
 
@@ -179,62 +170,46 @@ describe('Minhas Viagens com o backend real', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('cria uma viagem por duração e mostra os dados devolvidos pelo backend', async () => {
+  it('cria uma viagem com período e mostra os dados devolvidos pelo backend', async () => {
     const { user, dialog } = await openFormForCreate();
-    await user.selectOptions(dialog.getByLabelText('Planejamento'), 'duration');
-    await user.type(dialog.getByLabelText('Duração em dias'), '5');
+    fireEvent.change(dialog.getByLabelText('Data de início'), {
+      target: { value: '2027-07-01' },
+    });
+    fireEvent.change(dialog.getByLabelText('Data de término'), {
+      target: { value: '2027-07-05' },
+    });
     respond(
       201,
-      tripResponse({
-        startsOn: null,
-        endsOn: null,
-        durationDays: 5,
-        destinationRegion: null,
-      }),
+      tripResponse({ origin: null, endDate: '2027-07-05', durationDays: 5 }),
     );
     await user.click(dialog.getByRole('button', { name: 'Criar viagem' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Mochilão' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Sem datas definidas')).toBeInTheDocument();
+    expect(screen.getByText('01/07/2027 – 05/07/2027')).toBeInTheDocument();
     expect(screen.getByText('5 dias')).toBeInTheDocument();
+    expect(screen.getByText('A definir')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(lastRequest()).toMatchObject({
       url: 'http://api.test/trips',
       method: 'POST',
       headers: { Authorization: 'Bearer firebase-id-token' },
-      body: { title: 'Mochilão', destinationId, durationDays: 5 },
+    });
+    expect(lastRequest().body).toEqual({
+      name: 'Mochilão',
+      startDate: '2027-07-01',
+      endDate: '2027-07-05',
     });
   });
 
-  it('mostra destino inexistente no campo e permite corrigir', async () => {
-    const { user, dialog } = await openFormForCreate();
-    fireEvent.change(dialog.getByLabelText('Data de início'), {
-      target: { value: '2027-07-01' },
-    });
-    fireEvent.change(dialog.getByLabelText('Data de término'), {
-      target: { value: '2027-07-15' },
-    });
-    respond(404, { status: 404, message: 'Destination not found' });
-    await user.click(dialog.getByRole('button', { name: 'Criar viagem' }));
-    expect(
-      await dialog.findByText('Destino não encontrado.'),
-    ).toBeInTheDocument();
-    expect(dialog.getByLabelText('Destino')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    expect(dialog.getByRole('button', { name: 'Criar viagem' })).toBeEnabled();
-  });
-
-  it('edita apenas o título e usa a resposta para atualizar a lista', async () => {
+  it('edita apenas o nome e usa a resposta para atualizar a lista', async () => {
     const { user, dialog } = await openFormForEdit();
-    const title = dialog.getByLabelText('Título');
-    await user.clear(title);
-    await user.type(title, 'Mochilão editado');
-    respond(200, tripResponse({ title: 'Mochilão editado' }));
+    const name = dialog.getByLabelText('Nome');
+    await user.clear(name);
+    await user.type(name, 'Mochilão editado');
+    respond(200, tripResponse({ name: 'Mochilão editado' }));
     await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(
@@ -245,41 +220,34 @@ describe('Minhas Viagens com o backend real', () => {
       url: `http://api.test/trips/${tripId}`,
       method: 'PATCH',
     });
-    expect(lastRequest().body).toEqual({ title: 'Mochilão editado' });
+    expect(lastRequest().body).toEqual({ name: 'Mochilão editado' });
   });
 
-  it('reenvia o período e a resolução após 409 e mostra o conflito de publicação', async () => {
+  it('mostra os roteiros em conflito após 409 e mantém a viagem como estava', async () => {
     const { user, dialog } = await openFormForEdit();
-    const save = dialog.getByRole('button', { name: 'Salvar alterações' });
     fireEvent.change(dialog.getByLabelText('Data de término'), {
       target: { value: '2027-07-10' },
     });
     respond(409, {
       status: 409,
-      message: 'Cannot shorten trip',
-      conflicts: [{ dayNumber: 12, activityCount: 1 }],
-    });
-    await user.click(save);
-    await user.click(
-      await dialog.findByRole('radio', { name: 'Remover 1 atividade' }),
-    );
-    respond(409, {
-      status: 409,
       message:
-        'A public itinerary needs an activity with an identified location',
+        'Cannot change trip period: itineraries fall outside the new period',
+      conflicts: [
+        {
+          id: '60000000-0000-0000-0000-000000000002',
+          name: 'Porto',
+          startDate: '2027-07-11',
+          endDate: '2027-07-15',
+        },
+      ],
     });
-    await user.click(save);
+    await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(
-      await dialog.findByText(/Um roteiro público precisa manter/),
+      await dialog.findByText('Porto · 11/07/2027 – 15/07/2027'),
     ).toBeInTheDocument();
-    expect(lastRequest().body).toEqual({
-      endsOn: '2027-07-10',
-      resolutions: [{ dayNumber: 12, action: 'REMOVE' }],
-    });
-    expect(
-      screen.getByRole('heading', { name: 'Mochilão' }),
-    ).toBeInTheDocument();
+    expect(lastRequest().body).toEqual({ endDate: '2027-07-10' });
+    expect(screen.getByText('01/07/2027 – 15/07/2027')).toBeInTheDocument();
   });
 
   it('usa o UUID, pagina a prévia e remove a viagem após o DELETE confirmado', async () => {
@@ -294,7 +262,7 @@ describe('Minhas Viagens com o backend real', () => {
 
     respond(200, {
       ...preview,
-      content: [{ ...preview.content[0], id: 'it-2', title: 'Último roteiro' }],
+      content: [{ ...preview.content[0], id: 'it-2', name: 'Último roteiro' }],
       page: 1,
       last: true,
     });

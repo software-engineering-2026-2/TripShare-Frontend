@@ -47,12 +47,10 @@ export type PlacesPage = ApiPage<Place>;
 export interface PlaceResponse {
   id: string;
   name: string;
-  address: string | null;
-  neighborhood: string | null;
   description: string | null;
+  address: string | null;
+  region: string | null;
+  countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
-  estimatedVisitMinutes: number | null;
-  estimatedCost: number | null;
-  currency: string | null;
 }

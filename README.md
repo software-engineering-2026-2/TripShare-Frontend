@@ -1,6 +1,6 @@
 # TripShare Frontend
 
-Interface web do **TripShare**, plataforma para planejar viagens por destino e período e organizar atividades.
+Interface web do **TripShare**, plataforma para planejar viagens por período e organizar roteiros e atividades.
 
 Este repositório contém apenas o front-end. O backend Java/Spring Boot fica no repositório TripShare-Backend.
 
@@ -142,7 +142,7 @@ Copie `web/.env.example` para `web/.env` e preencha os valores. O arquivo `.env`
 
 Peça os valores públicos do aplicativo web a quem configurou o projeto Firebase. No Docker, o Compose passa os valores `VITE_*` como argumentos de build. Os proxies removem `/api` ao encaminhar ao backend e preservam o caminho e a query da operação. Se um `web/.env` antigo ainda aponta diretamente para `http://localhost:8080`, configure `VITE_API_URL=/api` para ativar o proxy.
 
-No modo real, “Minhas Viagens” mostra as respostas da sessão da página, pois o backend ainda não oferece lista nem leitura de viagem por ID. Para criar uma viagem, informe o UUID de um destino cadastrado no ambiente. O seed de demonstração do backend inclui o destino `20000000-0000-0000-0000-000000000001` quando aplicado. O modo de demonstração usa a busca por nome e os destinos fictícios.
+No modo real, “Minhas Viagens” mostra as respostas da sessão da página, pois o backend ainda não oferece lista nem leitura de viagem por ID. Para criar uma viagem, informe nome, datas de início e término e, se quiser, a cidade de origem (contrato v2.0 do backend).
 
 
 ## Scripts
