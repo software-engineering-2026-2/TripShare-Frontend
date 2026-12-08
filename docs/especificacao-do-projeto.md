@@ -112,26 +112,23 @@ No passo 2, tentativa de editar perfil alheio: negar a operação.
 
 ## RF-04 — Cadastrar e consultar viagens
 
-- **Descrição:** O sistema deve permitir cadastrar uma viagem privada com título, destino e datas de início e término, calcular sua duração em dias e consultar as viagens da própria conta. A edição e exclusão seguem RF-05.
+- **Descrição:** O sistema deve permitir cadastrar uma viagem privada com nome, origem opcional e datas de início e término, calcular sua duração em dias e consultar as viagens da própria conta. As paradas da viagem (roteiros) são cadastradas à parte. A edição e exclusão seguem RF-05.
 - **Atores:** Usuário autenticado.
 - **Prioridade:** Essencial
 - **Requisitos Não Funcionais Associados:** RNF/PROC-01, RNF/PROC-02, RNF/PROC-06, RNF/PROC-10, RNF/PROC-12, RNF/SEG-01, RNF/SEG-04, RNF/PER-06, RNF/LEG-01, RNF/LEG-05, RNF/LEG-07, RNF/LEG-15
-- **Entradas e pré-condições:** Usuário autenticado; destino e período informados.
+- **Entradas e pré-condições:** Usuário autenticado; nome e período informados.
 - **Saídas e pós-condições:** Viagem privada registrada e vinculada ao usuário, pronta para receber roteiros.
 
 ### Fluxos de eventos
 
 **Fluxo principal:**
 1. O usuário acessa Minhas viagens e seleciona Nova viagem.
-2. Informa título, destino e datas de início e término.
-3. O sistema identifica o destino e calcula os dias, incluindo as datas inicial e final.
+2. Informa nome, origem (opcional) e datas de início e término.
+3. O sistema calcula os dias, incluindo as datas inicial e final.
 4. O sistema valida os dados, registra a viagem e a apresenta na lista pessoal.
 
 **Fluxo alternativo 1:**
-No passo 3, destino ambíguo: apresentar opções de cidade, região e país para escolha.
-
-**Fluxo alternativo 2:**
-No passo 4, término anterior ao início ou destino não identificado: solicitar correção, sem salvar.
+No passo 4, nome vazio, nome ou origem acima de 120 caracteres, data ausente ou término anterior ao início: solicitar correção, sem salvar.
 
 ---
 
@@ -149,11 +146,11 @@ No passo 4, término anterior ao início ou destino não identificado: solicitar
 **Fluxo principal:**
 1. O usuário abre uma viagem e escolhe Editar ou Excluir.
 2. Na edição, altera os dados e solicita salvar.
-3. O sistema valida o período e informa conflitos com dias já planejados antes de concluir.
+3. O sistema valida o período e informa os roteiros que ficariam fora do novo período antes de concluir.
 4. Na exclusão, o sistema informa os roteiros afetados e executa a remoção somente após confirmação.
 
 **Fluxo alternativo 1:**
-No passo 3, redução do período com atividades fora do intervalo: exigir realocação ou remoção antes de salvar.
+No passo 3, novo período que deixa roteiros de fora: listar esses roteiros e não salvar. O usuário ajusta as datas da viagem ou altera os roteiros antes de tentar de novo; a edição da viagem nunca move nem remove roteiros, dias ou atividades.
 
 **Fluxo alternativo 2:**
 No passo 1, usuário sem propriedade: negar a operação. No passo 4, cancelamento: preservar a viagem e seus roteiros.
