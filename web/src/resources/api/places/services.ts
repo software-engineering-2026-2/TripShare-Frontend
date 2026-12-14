@@ -6,31 +6,13 @@ import { mockGetPlace, mockGetPlaces } from './mock';
 
 import type { Place, PlaceResponse, PlacesPage } from './contract';
 
-export function formatCost(
-  value: number | null | undefined,
-  currency: string | null | undefined,
-): string | null {
-  if (value === null || value === undefined) return null;
-  if (value === 0) return 'Gratuito';
-  if (!currency) return null;
-
-  try {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency,
-    }).format(value);
-  } catch {
-    // Código de moeda inválido: mostra o valor sem formatar a moeda.
-    return `${value} ${currency}`;
-  }
-}
-
 export function toPlace(response: PlaceResponse): Place {
   return {
     id: response.id,
     name: response.name,
     categories: [],
-    neighborhood: response.neighborhood,
+    // O DTO não traz bairro, duração nem custo; region e countryCode ainda não são exibidos.
+    neighborhood: null,
     photo: null,
     openingHours: [],
     description: response.description,
@@ -39,8 +21,8 @@ export function toPlace(response: PlaceResponse): Place {
         ? { latitude: response.latitude, longitude: response.longitude }
         : null,
     address: response.address,
-    estimatedDurationMinutes: response.estimatedVisitMinutes,
-    cost: formatCost(response.estimatedCost, response.currency),
+    estimatedDurationMinutes: null,
+    cost: null,
     source: null,
   };
 }

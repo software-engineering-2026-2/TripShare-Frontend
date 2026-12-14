@@ -23,7 +23,7 @@ Os tokens globais ficam em `web/src/commons/styles/global.css`. Cores de turnos 
 ## Composição por tela
 
 - Login e cadastro usam `AuthLayout`, com um painel coral e uma ilustração de percurso. Em celular, esse painel vira uma abertura compacta. O formulário mantém seu foco e seus valores durante a digitação.
-- Minhas Viagens tem um cabeçalho ilustrado e cartões inspirados em cartões de viagem. Cidade, título, datas e duração têm hierarquias diferentes. Os totais vêm dos dados disponíveis.
+- Minhas Viagens tem um cabeçalho ilustrado e cartões inspirados em cartões de viagem. Origem, nome, datas e duração têm hierarquias diferentes. Os totais vêm dos dados disponíveis.
 - O catálogo usa uma abertura amarela com bússola, fotografias do catálogo e informação de bairro e horário. Imagens ausentes têm uma ilustração identificada como ausência de foto.
 - O detalhe do lugar dá espaço ao título, à imagem e às informações organizadas em duas colunas no desktop.
 - O roteiro usa uma faixa de identificação da viagem, navegação pelos dias, agenda e mapa de apoio. Em celular, a agenda aparece antes do mapa.

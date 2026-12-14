@@ -52,13 +52,8 @@ afterEach(cleanup);
 beforeEach(() => {
   getTripMock.mockResolvedValue({
     id: '1',
-    title: 'Férias de verão',
-    destination: {
-      id: 'd1',
-      city: 'Rio de Janeiro',
-      region: 'Rio de Janeiro',
-      country: 'Brasil',
-    },
+    name: 'Férias de verão',
+    origin: 'Campina Grande',
     startDate: '2027-01-10',
     endDate: '2027-01-12',
     durationDays: 3,
@@ -82,7 +77,7 @@ describe('TripDetailPage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Rio de Janeiro, Rio de Janeiro, Brasil · 10/01/2027 – 12/01/2027 · 3 dias',
+        'Saindo de Campina Grande · 10/01/2027 – 12/01/2027 · 3 dias',
       ),
     ).toBeInTheDocument();
 

@@ -1,57 +1,51 @@
 import { render } from '../../../test/render';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../resources/client/http';
 import type { Trip } from '../../../resources/api/trips/contract';
+import type { ItineraryConflict } from '../../../resources/api/trips/periodConflicts';
 import TripForm from '../components/TripForm';
 
 afterEach(cleanup);
 
-function periodConflictError(
-  conflicts: { dayNumber: number; activityCount: number }[],
-) {
+function periodConflictError(conflicts: ItineraryConflict[]) {
   return new ApiError(409, {
     status: 409,
-    message: 'Cannot shorten trip',
+    message:
+      'Cannot change trip period: itineraries fall outside the new period',
     conflicts,
   });
 }
 
+const porto: ItineraryConflict = {
+  id: 'itinerary-2',
+  name: 'Porto',
+  startDate: '2027-01-17',
+  endDate: '2027-01-20',
+};
+
 const trip: Trip = {
   id: '1',
-  title: 'Férias de verão',
-  destination: {
-    id: 'd1',
-    city: 'Rio de Janeiro',
-    region: 'Rio de Janeiro',
-    country: 'Brasil',
-  },
+  name: 'Férias de verão',
+  origin: 'Campina Grande',
   startDate: '2027-01-10',
   endDate: '2027-01-20',
   durationDays: 11,
 };
 
 function renderEditForm(onSubmit = vi.fn().mockResolvedValue(undefined)) {
-  const onSearchDestinations = vi.fn().mockResolvedValue([]);
-  render(
-    <TripForm
-      trip={trip}
-      onSubmit={onSubmit}
-      onCancel={vi.fn()}
-      onSearchDestinations={onSearchDestinations}
-    />,
-  );
-  return { onSubmit, onSearchDestinations };
+  render(<TripForm trip={trip} onSubmit={onSubmit} onCancel={vi.fn()} />);
+  return { onSubmit };
 }
 
 describe('TripForm em modo de edição', () => {
   it('abre preenchido com os dados da viagem', () => {
     renderEditForm();
 
-    expect(screen.getByLabelText('Título')).toHaveValue('Férias de verão');
-    expect(screen.getByLabelText('Destino')).toHaveValue(
-      'Rio de Janeiro, Rio de Janeiro, Brasil',
+    expect(screen.getByLabelText('Nome')).toHaveValue('Férias de verão');
+    expect(screen.getByLabelText('Origem (opcional)')).toHaveValue(
+      'Campina Grande',
     );
     expect(screen.getByLabelText('Data de início')).toHaveValue('2027-01-10');
     expect(screen.getByLabelText('Data de término')).toHaveValue('2027-01-20');
@@ -75,45 +69,47 @@ describe('TripForm em modo de edição', () => {
     expect(screen.getByText('Duração: 1 dia')).toBeInTheDocument();
   });
 
-  it('envia as alterações mantendo o destino sem nova busca', async () => {
+  it('envia somente os campos alterados', async () => {
     const user = userEvent.setup();
-    const { onSubmit, onSearchDestinations } = renderEditForm();
+    const { onSubmit } = renderEditForm();
 
-    const titleInput = screen.getByLabelText('Título');
-    await user.clear(titleInput);
-    await user.type(titleInput, 'Carnaval no Rio');
+    const nameInput = screen.getByLabelText('Nome');
+    await user.clear(nameInput);
+    await user.type(nameInput, '  Carnaval no Rio ');
     fireEvent.change(screen.getByLabelText('Data de término'), {
       target: { value: '2027-01-15' },
     });
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
-    expect(onSearchDestinations).not.toHaveBeenCalled();
     expect(onSubmit).toHaveBeenCalledWith({
-      title: 'Carnaval no Rio',
-      endsOn: '2027-01-15',
+      name: 'Carnaval no Rio',
+      endDate: '2027-01-15',
     });
   });
 
-  it('busca o novo destino quando ele é alterado', async () => {
+  it('envia origem vazia para remover a origem atual', async () => {
     const user = userEvent.setup();
-    const { onSubmit, onSearchDestinations } = renderEditForm();
-    const lisboa = {
-      id: 'd2',
-      city: 'Lisboa',
-      region: 'Lisboa',
-      country: 'Portugal',
-    };
-    onSearchDestinations.mockResolvedValue([lisboa]);
+    const { onSubmit } = renderEditForm();
 
-    const destinationInput = screen.getByLabelText('Destino');
-    await user.clear(destinationInput);
-    await user.type(destinationInput, 'Lisboa');
+    await user.clear(screen.getByLabelText('Origem (opcional)'));
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
-    expect(onSearchDestinations).toHaveBeenCalledWith('Lisboa');
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ destinationId: lisboa.id }),
-    );
+    expect(onSubmit).toHaveBeenCalledWith({ origin: '' });
+  });
+
+  it('não envia o formulário com nome acima de 120 caracteres', async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderEditForm();
+
+    fireEvent.change(screen.getByLabelText('Nome'), {
+      target: { value: 'a'.repeat(121) },
+    });
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      screen.getByText('O nome deve ter no máximo 120 caracteres.'),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('mostra erro quando não consegue salvar', async () => {
@@ -156,16 +152,9 @@ describe('TripForm em modo de edição', () => {
     },
   );
 
-  it('lista os dias em conflito quando o back-end recusa a redução do período', async () => {
+  it('lista os roteiros fora do novo período quando o back-end responde 409', async () => {
     const user = userEvent.setup();
-    renderEditForm(
-      vi.fn().mockRejectedValue(
-        periodConflictError([
-          { dayNumber: 9, activityCount: 2 },
-          { dayNumber: 11, activityCount: 1 },
-        ]),
-      ),
-    );
+    renderEditForm(vi.fn().mockRejectedValue(periodConflictError([porto])));
 
     fireEvent.change(screen.getByLabelText('Data de término'), {
       target: { value: '2027-01-15' },
@@ -173,10 +162,11 @@ describe('TripForm em modo de edição', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(
-      await screen.findByText(/O novo período deixa de fora dias/),
+      await screen.findByText(/O novo período deixa de fora este roteiro/),
     ).toBeInTheDocument();
-    expect(screen.getByText('Dia 9: 2 atividades')).toBeInTheDocument();
-    expect(screen.getByText('Dia 11: 1 atividade')).toBeInTheDocument();
+    expect(
+      screen.getByText('Porto · 17/01/2027 – 20/01/2027'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText(
         'Não foi possível salvar as alterações. Tente novamente.',
@@ -189,22 +179,30 @@ describe('TripForm em modo de edição', () => {
 
   it('esconde os conflitos quando as datas são alteradas', async () => {
     const user = userEvent.setup();
-    renderEditForm(
-      vi
-        .fn()
-        .mockRejectedValue(
-          periodConflictError([{ dayNumber: 11, activityCount: 1 }]),
-        ),
-    );
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValueOnce(periodConflictError([porto]))
+      .mockResolvedValue(undefined);
+    renderEditForm(onSubmit);
 
+    fireEvent.change(screen.getByLabelText('Data de término'), {
+      target: { value: '2027-01-15' },
+    });
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
-    expect(await screen.findByText('Dia 11: 1 atividade')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Porto · 17/01/2027 – 20/01/2027'),
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Data de término'), {
       target: { value: '2027-01-21' },
     });
 
-    expect(screen.queryByText('Dia 11: 1 atividade')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Porto · 17/01/2027 – 20/01/2027'),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).toHaveBeenLastCalledWith({ endDate: '2027-01-21' });
   });
 
   it('mostra o erro de período no campo de término quando o back-end responde 400', async () => {
@@ -230,122 +228,4 @@ describe('TripForm em modo de edição', () => {
       'true',
     );
   });
-
-  describe('após um 409 de conflito de período', () => {
-    const conflicts = [
-      { dayNumber: 9, activityCount: 2 },
-      { dayNumber: 11, activityCount: 1 },
-    ];
-
-    async function shortenAndGetConflicts(onSubmit: Mock) {
-      const user = userEvent.setup();
-      onSubmit.mockRejectedValueOnce(periodConflictError(conflicts));
-      renderEditForm(onSubmit);
-
-      // 10/01 a 16/01: 7 dias, deixando de fora os dias 9 e 11.
-      fireEvent.change(screen.getByLabelText('Data de término'), {
-        target: { value: '2027-01-16' },
-      });
-      await user.click(
-        screen.getByRole('button', { name: 'Salvar alterações' }),
-      );
-      await screen.findByText('Dia 9: 2 atividades');
-      return user;
-    }
-
-    it('exige uma escolha para cada dia antes de salvar de novo', async () => {
-      const onSubmit = vi.fn();
-      const user = await shortenAndGetConflicts(onSubmit);
-
-      await user.click(
-        screen.getByRole('radio', { name: 'Remover 1 atividade' }),
-      );
-      await user.click(
-        screen.getByRole('button', { name: 'Salvar alterações' }),
-      );
-
-      expect(
-        screen.getByText('Escolha o que fazer com as atividades de cada dia.'),
-      ).toBeInTheDocument();
-      expect(onSubmit).toHaveBeenCalledTimes(1);
-    });
-
-    it('reenvia o período com as escolhas de mover e remover', async () => {
-      const onSubmit = vi.fn().mockResolvedValue(undefined);
-      const user = await shortenAndGetConflicts(onSubmit);
-
-      const day9 = screen.getByRole('group', { name: 'Dia 9: 2 atividades' });
-      await user.click(
-        within(day9).getByRole('radio', { name: 'Mover para o dia' }),
-      );
-      await user.selectOptions(
-        screen.getByLabelText('Dia de destino das atividades do dia 9'),
-        'Dia 5',
-      );
-      await user.click(
-        screen.getByRole('radio', { name: 'Remover 1 atividade' }),
-      );
-      await user.click(
-        screen.getByRole('button', { name: 'Salvar alterações' }),
-      );
-
-      expect(onSubmit).toHaveBeenCalledTimes(2);
-      expect(onSubmit).toHaveBeenLastCalledWith({
-        endsOn: '2027-01-16',
-        resolutions: [
-          { dayNumber: 9, action: 'MOVE', targetDay: 5 },
-          { dayNumber: 11, action: 'REMOVE' },
-        ],
-      });
-    });
-
-    it('pede para salvar de novo quando o back-end recusa as escolhas', async () => {
-      const onSubmit = vi.fn().mockRejectedValue(
-        new ApiError(400, {
-          status: 400,
-          message: 'Invalid day resolutions',
-        }),
-      );
-      const user = await shortenAndGetConflicts(onSubmit);
-
-      await user.click(
-        screen.getByRole('radio', { name: 'Remover 2 atividades' }),
-      );
-      await user.click(
-        screen.getByRole('radio', { name: 'Remover 1 atividade' }),
-      );
-      await user.click(
-        screen.getByRole('button', { name: 'Salvar alterações' }),
-      );
-
-      expect(
-        await screen.findByText(
-          'Os dias em conflito mudaram. Salve novamente para ver a lista atualizada.',
-        ),
-      ).toBeInTheDocument();
-      expect(screen.queryByText('Dia 9: 2 atividades')).not.toBeInTheDocument();
-    });
-
-    it('descarta conflitos e escolhas quando as datas mudam', async () => {
-      const onSubmit = vi.fn().mockResolvedValue(undefined);
-      const user = await shortenAndGetConflicts(onSubmit);
-
-      await user.click(
-        screen.getByRole('radio', { name: 'Remover 1 atividade' }),
-      );
-      fireEvent.change(screen.getByLabelText('Data de término'), {
-        target: { value: '2027-01-21' },
-      });
-      await user.click(
-        screen.getByRole('button', { name: 'Salvar alterações' }),
-      );
-
-      expect(screen.queryByText('Dia 11: 1 atividade')).not.toBeInTheDocument();
-      expect(onSubmit).toHaveBeenLastCalledWith(
-        expect.not.objectContaining({ resolutions: expect.anything() }),
-      );
-    });
-  });
 });
-
-vi.mock('../../../commons/config/env', () => ({ USE_MOCKS: true }));
