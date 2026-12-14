@@ -16,7 +16,6 @@ import {
 } from '../../resources/api/trips/itinerary';
 import {
   formatDayCount,
-  formatDestination,
   formatTripPeriod,
 } from '../../resources/api/trips/tripValidation';
 import { useTrip, useTripActivities } from '../../resources/api/trips/useTrips';
@@ -75,10 +74,10 @@ export default function TripDetailPage() {
       {trip && (
         <>
           <PageHeader
-            title={trip.title}
+            title={trip.name}
             description={
               <>
-                {formatDestination(trip.destination)} ·{' '}
+                {trip.origin && `Saindo de ${trip.origin} · `}
                 {formatTripPeriod(trip.startDate, trip.endDate)} ·{' '}
                 {formatDayCount(trip.durationDays)}
               </>
@@ -152,7 +151,7 @@ export default function TripDetailPage() {
 
                   <section className="trip-detail__map" aria-label="Mapa">
                     <TripMap
-                      destination={trip.destination.city}
+                      destination={trip.name}
                       lodging={tripActivities.lodging}
                       schedule={schedule}
                     />

@@ -1,12 +1,9 @@
-import { ApiError, getApiMessage } from '../../client/http';
+import { ApiError } from '../../client/http';
 
-// Um destino inexistente também retorna 404. Nesse caso, a viagem continua acessível.
+// 403 (outro proprietário) ou 404 (viagem excluída): repetir a operação não adianta.
 export function isTripAccessError(error: unknown): boolean {
   return (
-    error instanceof ApiError &&
-    (error.status === 403 ||
-      (error.status === 404 &&
-        getApiMessage(error) !== 'Destination not found'))
+    error instanceof ApiError && (error.status === 403 || error.status === 404)
   );
 }
 

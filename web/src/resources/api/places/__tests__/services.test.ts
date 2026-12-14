@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPlace, getPlaces, formatCost, toPlace } from '../services';
+import { getPlace, getPlaces, toPlace } from '../services';
 import type { PlaceResponse } from '../contract';
 
 vi.hoisted(() => {
@@ -14,14 +14,12 @@ vi.mock('../../../auth/flow', () => ({
 const response: PlaceResponse = {
   id: '30000000-0000-0000-0000-000000000001',
   name: 'Museu do Amanhã',
-  address: 'Praça Mauá, 1, Centro',
-  neighborhood: 'Centro',
   description: 'Museu de ciências.',
+  address: 'Praça Mauá, 1, Centro',
+  region: 'Rio de Janeiro',
+  countryCode: 'BR',
   latitude: -22.8944,
   longitude: -43.1795,
-  estimatedVisitMinutes: 90,
-  estimatedCost: 30,
-  currency: 'BRL',
 };
 
 const fetchMock = vi.fn();
@@ -33,8 +31,6 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const normalizeSpaces = (value: string | null) => value?.replace(/\s/g, ' ');
-
 describe('catálogo de lugares', () => {
   it('usa apenas os campos disponíveis no DTO real', () => {
     const place = toPlace(response);
@@ -42,38 +38,33 @@ describe('catálogo de lugares', () => {
       id: response.id,
       name: response.name,
       address: response.address,
-      neighborhood: response.neighborhood,
+      neighborhood: null,
       description: response.description,
       coordinates: { latitude: -22.8944, longitude: -43.1795 },
-      estimatedDurationMinutes: 90,
-      cost: expect.any(String),
+      estimatedDurationMinutes: null,
+      cost: null,
       categories: [],
       photo: null,
       openingHours: [],
       source: null,
     });
-    expect(normalizeSpaces(place.cost ?? null)).toBe('R$ 30,00');
   });
 
-  it('preserva campos nulos e não inventa moeda', () => {
+  it('preserva campos nulos e coordenadas ausentes', () => {
     const place = toPlace({
       ...response,
+      description: null,
       address: null,
+      region: null,
+      countryCode: null,
       latitude: null,
       longitude: null,
-      estimatedVisitMinutes: null,
-      estimatedCost: null,
-      currency: null,
     });
     expect(place).toMatchObject({
+      description: null,
       address: null,
       coordinates: null,
-      estimatedDurationMinutes: null,
-      cost: null,
     });
-    expect(formatCost(10, null)).toBeNull();
-    expect(formatCost(0, 'BRL')).toBe('Gratuito');
-    expect(normalizeSpaces(formatCost(10, 'USD'))).toBe('US$ 10,00');
   });
 
   it('consulta o catálogo da viagem com paginação e token', async () => {
