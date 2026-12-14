@@ -19,8 +19,9 @@ import {
   validatePhone,
   validateUsername,
 } from './validation';
-import { ApiError } from '../client/http';
+import { ApiError, getApiMessage } from '../client/http';
 import { createProfile, loginProfile } from '../api/auth/services';
+import { CURRENT_LEGAL_VERSIONS } from './legal';
 import { getAuthSession, publishSession } from './session';
 import type { RegisterProfileInput, UserProfile } from '../api/auth/contract';
 export class AuthFlowError extends Error {}
@@ -185,6 +186,14 @@ function validateProfile(profile: RegisterProfileInput) {
     validateName(profile.name) ??
     validatePhone(profile.phone ?? '');
   if (error) throw new AuthFlowError(error);
+  if (
+    profile.termsOfUseVersion !== CURRENT_LEGAL_VERSIONS.termsOfUseVersion ||
+    profile.privacyPolicyVersion !== CURRENT_LEGAL_VERSIONS.privacyPolicyVersion
+  ) {
+    throw new AuthFlowError(
+      'Aceite os Termos de Uso e a Política de Privacidade para continuar.',
+    );
+  }
 }
 async function registerProfile(
   id: number,
@@ -236,6 +245,16 @@ async function registerProfile(
           lookupError instanceof ApiError && lookupError.status === 404;
         if (!rejected) failure = lookupError;
       }
+    }
+    if (
+      error instanceof ApiError &&
+      error.status === 400 &&
+      getApiMessage(error) === 'Current terms must be accepted'
+    ) {
+      failure = new AuthFlowError(
+        'O cadastro exige as versões vigentes dos Termos de Uso e da Política de Privacidade. Recarregue a página e confira os documentos.',
+        { cause: error },
+      );
     }
     // Resposta perdida anterior impede concluir que não houve gravação.
     if (newlyCreated && rejected && !uncertain) await compensate(id, user);

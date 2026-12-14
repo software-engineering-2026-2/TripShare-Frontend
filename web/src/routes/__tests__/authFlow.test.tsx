@@ -83,6 +83,14 @@ function renderFlow(path: string = routes.register) {
   return { router, ...view };
 }
 
+function acceptLegalDocuments() {
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Li e aceito os Termos de Uso e a Política de Privacidade',
+    }),
+  );
+}
+
 function fillNewAccount() {
   for (const [label, value] of [
     ['Nome de usuário', 'ana'],
@@ -92,6 +100,7 @@ function fillNewAccount() {
     ['Confirmação de senha', 'senha123!'],
   ])
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  acceptLegalDocuments();
 }
 
 beforeEach(() => {
@@ -241,6 +250,7 @@ describe('fluxo integrado de cadastro e sessão', () => {
       fireEvent.change(screen.getByLabelText('Nome de usuário'), {
         target: { value: 'ana' },
       });
+      acceptLegalDocuments();
       await userEvent.click(screen.getByRole('button', { name: 'Cadastrar' }));
       await screen.findByRole('heading', { name: 'Minhas Viagens' });
       expect(createUser).not.toHaveBeenCalled();
@@ -251,6 +261,8 @@ describe('fluxo integrado de cadastro e sessão', () => {
         username: 'ana',
         name: 'Ana Silva',
         uuid: firebaseUser.uid,
+        termsOfUseVersion: '1.0',
+        privacyPolicyVersion: '1.0',
       });
       expect(options.headers.Authorization).toBe('Bearer id-token-ana');
     },
@@ -300,6 +312,7 @@ describe('fluxo integrado de cadastro e sessão', () => {
     fireEvent.change(screen.getByLabelText('Nome de usuário'), {
       target: { value: 'ana' },
     });
+    acceptLegalDocuments();
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar' }));
     await screen.findByRole('heading', { name: 'Minhas Viagens' });
     expect(createUser).toHaveBeenCalledOnce();

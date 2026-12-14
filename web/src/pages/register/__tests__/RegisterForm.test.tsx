@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../../resources/client/http';
 import type { User } from 'firebase/auth';
-import { completeRegistration, register } from '../../../resources/auth/flow';
+import {
+  AuthFlowError,
+  completeRegistration,
+  register,
+} from '../../../resources/auth/flow';
 import type { UserProfile } from '../../../resources/api/auth/contract';
 import RegisterForm from '../components/RegisterForm';
 
@@ -26,6 +30,11 @@ vi.mock('react-hot-toast', () => ({
 
 const registerMock = vi.mocked(register);
 const toastSuccessMock = vi.mocked(toast.success);
+const legalError = 'Aceite os Termos de Uso e a Política de Privacidade para continuar.';
+const legalVersions = {
+  termsOfUseVersion: '1.0',
+  privacyPolicyVersion: '1.0',
+};
 
 const userProfile: UserProfile = {
   id: 'b3f1c0de-4a2e-4c1b-9d57-0e8f6a1c2d34',
@@ -72,6 +81,12 @@ async function fillValidForm(user: UserEvent) {
   );
 }
 
+function getLegalAcceptance() {
+  return screen.getByRole('checkbox', {
+    name: 'Li e aceito os Termos de Uso e a Política de Privacidade',
+  });
+}
+
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -81,7 +96,7 @@ beforeEach(() => {
 });
 
 describe('RegisterForm', () => {
-  it('conclui o perfil da conta conectada sem exigir senha nem alterar o e-mail', async () => {
+  it('exige aceite para concluir o perfil da conta conectada', async () => {
     vi.mocked(completeRegistration).mockResolvedValue(userProfile);
     const user = userEvent.setup();
     renderRegisterForm({
@@ -97,11 +112,19 @@ describe('RegisterForm', () => {
     expect(screen.getByLabelText('E-mail')).toHaveAttribute('readonly');
     expect(screen.getByLabelText('Nome completo')).toHaveValue('Ana Silva');
     await user.type(screen.getByLabelText('Nome de usuário'), 'ana');
+    expect(getLegalAcceptance()).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+
+    expect(completeRegistration).not.toHaveBeenCalled();
+    expect(screen.getByText(legalError)).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome de usuário')).toHaveValue('ana');
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(completeRegistration).toHaveBeenCalledWith('firebase-uid', {
       username: 'ana',
       name: 'Ana Silva',
+      ...legalVersions,
     });
     expect(registerMock).not.toHaveBeenCalled();
     expect(
@@ -114,6 +137,29 @@ describe('RegisterForm', () => {
     expect(
       screen.getByRole('button', { name: 'Continuar com o Google' }),
     ).toBeDisabled();
+  });
+
+  it('oferece os dois documentos em novas abas na navegação por teclado', async () => {
+    const user = userEvent.setup();
+    renderRegisterForm();
+
+    const username = screen.getByLabelText('Nome de usuário');
+    await user.type(username, 'ana');
+    getLegalAcceptance().focus();
+
+    for (const [name, href] of [
+      ['Termos de Uso', '/legal/terms-of-use-1.0.html'],
+      ['Política de Privacidade', '/legal/privacy-policy-1.0.html'],
+    ]) {
+      await user.tab();
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveFocus();
+      expect(link).toHaveAttribute('href', href);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAccessibleDescription(/nova aba/);
+    }
+    expect(username).toHaveValue('ana');
+    expect(getLegalAcceptance()).not.toBeChecked();
   });
 
   it('exibe erros para todos os campos obrigatórios vazios', async () => {
@@ -129,6 +175,7 @@ describe('RegisterForm', () => {
     expect(screen.getByText('Informe seu e-mail.')).toBeInTheDocument();
     expect(screen.getByText('Informe sua senha.')).toBeInTheDocument();
     expect(screen.getByText('Confirme sua senha.')).toBeInTheDocument();
+    expect(screen.getByText(legalError)).toBeInTheDocument();
     expect(screen.getByLabelText('Nome de usuário')).toHaveAttribute(
       'aria-invalid',
       'true',
@@ -231,7 +278,7 @@ describe('RegisterForm', () => {
     expect(phoneInput).toHaveAttribute('aria-invalid', 'false');
   });
 
-  it('envia o perfil e vai direto para minhas viagens, sem voltar ao login', async () => {
+  it('exige aceite por e-mail e envia as versões antes de ir a Minhas Viagens', async () => {
     registerMock.mockResolvedValue(userProfile);
     const user = userEvent.setup();
     renderRegisterForm();
@@ -242,11 +289,23 @@ describe('RegisterForm', () => {
     await user.type(screen.getByLabelText('Senha'), 'senha123!');
     await user.type(screen.getByLabelText('Confirmação de senha'), 'senha123!');
 
+    const acceptance = getLegalAcceptance();
+    expect(acceptance).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+    expect(registerMock).not.toHaveBeenCalled();
+    expect(acceptance).toHaveFocus();
+    expect(acceptance).toHaveAccessibleDescription(legalError);
+    expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com');
+
+    await user.keyboard(' ');
+    expect(acceptance).toBeChecked();
+    expect(screen.queryByText(legalError)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(registerMock).toHaveBeenCalledWith('ana@example.com', 'senha123!', {
       username: 'ana',
       name: 'Ana Silva',
+      ...legalVersions,
     });
     expect(toastSuccessMock).toHaveBeenCalledWith(
       'Cadastro realizado com sucesso!',
@@ -264,6 +323,7 @@ describe('RegisterForm', () => {
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(registerMock).toHaveBeenCalledWith('ana@example.com', 'senha123!', {
@@ -272,6 +332,7 @@ describe('RegisterForm', () => {
       phone: '(83) 99999-9999',
       bio: 'Gosto de viagens',
       hometown: 'Campina Grande, PB',
+      ...legalVersions,
     });
   });
 
@@ -281,6 +342,7 @@ describe('RegisterForm', () => {
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(
@@ -303,6 +365,7 @@ describe('RegisterForm', () => {
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(
@@ -312,12 +375,31 @@ describe('RegisterForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('preserva os dados quando a API exige o aceite das versões vigentes', async () => {
+    const message =
+      'O cadastro exige as versões vigentes dos Termos de Uso e da Política de Privacidade. Recarregue a página e confira os documentos.';
+    registerMock.mockRejectedValue(new AuthFlowError(message));
+    const user = userEvent.setup();
+    renderRegisterForm();
+
+    await fillValidForm(user);
+    await user.click(getLegalAcceptance());
+    await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome de usuário')).toHaveValue('ana');
+    expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com');
+    expect(screen.getByLabelText('Senha')).toHaveValue('senha123!');
+    expect(toastSuccessMock).not.toHaveBeenCalled();
+  });
+
   it('exibe mensagem amigável para erro 401', async () => {
     registerMock.mockRejectedValue(new ApiError(401, null));
     const user = userEvent.setup();
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(
@@ -333,6 +415,7 @@ describe('RegisterForm', () => {
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     expect(
@@ -348,6 +431,7 @@ describe('RegisterForm', () => {
     renderRegisterForm();
 
     await fillValidForm(user);
+    await user.click(getLegalAcceptance());
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
     const submitButton = await screen.findByRole('button', {
