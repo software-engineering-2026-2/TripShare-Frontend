@@ -6,7 +6,7 @@ import { ErrorState } from '../../../components/request-state/RequestState';
 import { routes } from '../../../routes/paths';
 import { FirebaseError } from 'firebase/app';
 import type { User } from 'firebase/auth';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -18,6 +18,7 @@ import {
   register,
 } from '../../../resources/auth/flow';
 import type { RegisterProfileInput } from '../../../resources/api/auth/contract';
+import { CURRENT_LEGAL_VERSIONS } from '../../../resources/auth/legal';
 import {
   validateEmail,
   validateName,
@@ -98,6 +99,7 @@ function buildProfileInput(values: RegisterValues): RegisterProfileInput {
   const profile: RegisterProfileInput = {
     username: values.username.trim(),
     name: values.name.trim(),
+    ...CURRENT_LEGAL_VERSIONS,
   };
 
   const phone = values.phone.trim();
@@ -187,7 +189,10 @@ export default function RegisterForm({
     name: user?.displayName ?? '',
   }));
   const [errors, setErrors] = useState<RegisterErrors>({});
+  const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState(false);
+  const [showLegalError, setShowLegalError] = useState(false);
   const [emailAlreadyRegistered, setEmailAlreadyRegistered] = useState(false);
+  const legalAcceptance = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const mounted = useMountedRef();
   const registration = useMutation({
@@ -266,8 +271,14 @@ export default function RegisterForm({
     );
 
     setErrors(nextErrors);
+    setShowLegalError(!acceptedLegalDocuments);
 
     if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    if (!acceptedLegalDocuments) {
+      legalAcceptance.current?.focus();
       return;
     }
 
@@ -612,6 +623,51 @@ export default function RegisterForm({
               </div>
             </div>
           </fieldset>
+          <div className="register-legal">
+            <label className="register-legal__label" htmlFor="legal-acceptance">
+              <input
+                ref={legalAcceptance}
+                id="legal-acceptance"
+                name="legalAcceptance"
+                type="checkbox"
+                required
+                checked={acceptedLegalDocuments}
+                aria-invalid={showLegalError}
+                aria-describedby={showLegalError ? 'legal-error' : undefined}
+                onChange={(event) => {
+                  setAcceptedLegalDocuments(event.target.checked);
+                  setShowLegalError(false);
+                }}
+              />
+              Li e aceito os Termos de Uso e a Política de Privacidade
+            </label>
+            {showLegalError && (
+              <p className="register-field__error" id="legal-error" role="alert">
+                Aceite os Termos de Uso e a Política de Privacidade para continuar.
+              </p>
+            )}
+            <div className="register-legal__links">
+              <a
+                href={`${import.meta.env.BASE_URL}legal/terms-of-use-${CURRENT_LEGAL_VERSIONS.termsOfUseVersion}.html`}
+                target="_blank"
+                rel="noopener"
+                aria-describedby="legal-document-note"
+              >
+                Termos de Uso
+              </a>
+              <a
+                href={`${import.meta.env.BASE_URL}legal/privacy-policy-${CURRENT_LEGAL_VERSIONS.privacyPolicyVersion}.html`}
+                target="_blank"
+                rel="noopener"
+                aria-describedby="legal-document-note"
+              >
+                Política de Privacidade
+              </a>
+            </div>
+            <p id="legal-document-note" className="register-legal__note">
+              Documentos de demonstração (MOCK). Os links abrem em nova aba.
+            </p>
+          </div>
         </fieldset>
 
         {submitError && <ErrorState>{submitError}</ErrorState>}

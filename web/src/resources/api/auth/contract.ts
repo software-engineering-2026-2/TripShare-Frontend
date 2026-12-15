@@ -4,6 +4,8 @@ export interface RegisterProfileInput {
   phone?: string | null;
   bio?: string | null;
   hometown?: string | null;
+  termsOfUseVersion: string;
+  privacyPolicyVersion: string;
 }
 
 // Perfil completo do usuário autenticado, retornado por /auth/register,

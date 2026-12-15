@@ -30,12 +30,17 @@ let service: typeof import('../flow');
 let store: typeof import('../session');
 let fetchMock: ReturnType<typeof vi.fn>;
 let user: User;
-const profileInput = { username: 'ana', name: 'Ana Silva' };
+const profileFields = { username: 'ana', name: 'Ana Silva' };
+const profileInput = {
+  ...profileFields,
+  termsOfUseVersion: '1.0',
+  privacyPolicyVersion: '1.0',
+};
 const profile = {
   id: 'internal-id',
   uuid: 'firebase-uid',
   status: 'ACTIVE',
-  ...profileInput,
+  ...profileFields,
 };
 const response = (status = 200, body: unknown = profile) =>
   new Response(JSON.stringify(body), { status });
@@ -102,6 +107,27 @@ it('não chama o backend quando o Firebase rejeita e-mail já existente nem faz 
   expect(fetchMock).not.toHaveBeenCalled();
   expect(mocks.remove).not.toHaveBeenCalled();
 });
+it('exige o aceite antes de criar a identidade Firebase', async () => {
+  await expect(
+    service.register('ana@example.com', 'Password123!', {
+      ...profileInput,
+      privacyPolicyVersion: '',
+    }),
+  ).rejects.toThrow('Aceite os Termos de Uso e a Política de Privacidade');
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+it('explica a recusa das versões e desfaz a identidade recém-criada', async () => {
+  fetchMock.mockResolvedValue(
+    response(400, { message: 'Current terms must be accepted' }),
+  );
+  await expect(register()).rejects.toMatchObject({
+    message: expect.stringContaining('versões vigentes'),
+    cause: expect.objectContaining({ status: 400 }),
+  });
+  expect(mocks.remove).toHaveBeenCalledWith(user);
+  expect(store.getAuthSession().status).toBe('disconnected');
+});
 it('cadastro confirma as duas etapas, normaliza telefone e publica UID, token e perfil', async () => {
   await service.register('ana@example.com', 'Password123!', {
     ...profileInput,
@@ -141,6 +167,25 @@ it.each([400, 401, 403])(
     expect(localStorage.length).toBe(0);
   },
 );
+it('envia as versões aceitas ao concluir o perfil de uma identidade Google', async () => {
+  fetchMock
+    .mockResolvedValueOnce(response(404))
+    .mockResolvedValueOnce(response(404))
+    .mockResolvedValueOnce(response(201));
+
+  await expect(service.loginWithGoogle()).resolves.toBeNull();
+  await expect(
+    service.completeRegistration(user.uid, profileInput),
+  ).resolves.toEqual(profile);
+
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    expect.stringContaining('/auth/register'),
+    expect.objectContaining({
+      body: JSON.stringify({ ...profileInput, uuid: user.uid }),
+    }),
+  );
+  expect(mocks.create).not.toHaveBeenCalled();
+});
 it('409 seguido de 404 desfaz a conta; 409 com perfil confirmado conclui o cadastro', async () => {
   fetchMock
     .mockResolvedValueOnce(response(409))

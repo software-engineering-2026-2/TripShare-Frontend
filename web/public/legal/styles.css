@@ -1,0 +1,49 @@
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('../fonts/bricolage-grotesque.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('../fonts/dm-sans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+body {
+  margin: 0;
+  color: #2c2932;
+  background: #f7f8fa;
+  font: 1rem/1.6 'DM Sans', system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin: clamp(0rem, 5vw, 3rem) auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border-top: 0.4rem solid #ff645c;
+  background: #fff;
+}
+
+h1,
+h2 {
+  margin-bottom: 0.25rem;
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  line-height: 1.15;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+p {
+  margin-top: 0.5rem;
+}
+
+strong {
+  color: #a8322b;
+}
