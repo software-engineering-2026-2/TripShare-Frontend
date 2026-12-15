@@ -8,7 +8,9 @@ import { Link, useParams } from 'react-router-dom';
 import { isUuid, routes } from '../../routes/paths';
 import { USE_MOCKS } from '../../commons/config/env';
 import DayItinerary from './components/DayItinerary';
+import PlanningCart from './components/PlanningCart';
 import TripMap from './components/TripMap';
+import TripSchedule from './components/TripSchedule';
 import {
   formatDayLabel,
   optimizeOrder,
@@ -68,7 +70,7 @@ export default function TripDetailPage() {
       )}
 
       {!isPending && !isError && !trip && (
-        <p role="status">Esta viagem não está disponível nesta sessão.</p>
+        <p role="status">Esta viagem não está disponível.</p>
       )}
 
       {trip && (
@@ -78,6 +80,7 @@ export default function TripDetailPage() {
             description={
               <>
                 {trip.origin && `Saindo de ${trip.origin} · `}
+                {trip.destination && `${trip.destination.name} · `}
                 {formatTripPeriod(trip.startDate, trip.endDate)} ·{' '}
                 {formatDayCount(trip.durationDays)}
               </>
@@ -87,14 +90,30 @@ export default function TripDetailPage() {
                 className="form-button button-primary"
                 to={routes.tripPlaces(trip.id)}
               >
-                Explorar lugares
+                {USE_MOCKS ? 'Explorar lugares' : 'Catálogo de lugares'}
               </Link>
             }
           />
 
           {!USE_MOCKS ? (
-            // TODO(backend): GET /trips/{id}/activities ainda não está disponível.
-            <p role="status">O roteiro desta viagem ainda está indisponível.</p>
+            <>
+              <nav
+                className="trip-detail__section-links"
+                aria-label="Planejamento da viagem"
+              >
+                <a href="#trip-explore">Explorar atrações</a>
+                <a href="#trip-cart">Carrinho</a>
+                <a href="#trip-itineraries-title">Paradas</a>
+                <a href="#trip-days-title">Roteiro diário</a>
+              </nav>
+              <TripSchedule
+                key={`schedule-${trip.id}`}
+                tripId={trip.id}
+                startDate={trip.startDate}
+                endDate={trip.endDate}
+              />
+              <PlanningCart key={`cart-${trip.id}`} tripId={trip.id} />
+            </>
           ) : tripActivities && schedule ? (
             tripActivities.activities.length === 0 ? (
               <div className="trip-detail__empty">

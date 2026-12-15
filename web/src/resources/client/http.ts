@@ -26,7 +26,7 @@ export function getApiMessage(error: unknown): string | undefined {
 }
 
 export interface RequestOptions {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   token: string;
   query?: Record<string, string | number | boolean>;
   body?: object;

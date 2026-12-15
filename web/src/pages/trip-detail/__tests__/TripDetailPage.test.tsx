@@ -7,8 +7,23 @@ import {
   getTrip,
   getTripActivities,
 } from '../../../resources/api/trips/services';
-import type { TripActivity } from '../../../resources/api/trips/contract';
+import type { Trip, TripActivity } from '../../../resources/api/trips/contract';
+import { SessionContext } from '../../../providers/session';
+import { getAuthSession } from '../../../resources/auth/session';
 import TripDetailPage from '..';
+
+const config = vi.hoisted(() => ({ USE_MOCKS: true }));
+vi.mock('../../../commons/config/env', () => config);
+vi.mock('../components/PlanningCart', () => ({
+  default: ({ tripId }: { tripId: string }) => (
+    <section aria-label="Explorar e carrinho">{tripId}</section>
+  ),
+}));
+vi.mock('../components/TripSchedule', () => ({
+  default: ({ tripId }: { tripId: string }) => (
+    <section aria-label="Paradas e roteiro diário">{tripId}</section>
+  ),
+}));
 
 vi.mock('../../../resources/api/trips/services', () => ({
   getTrips: vi.fn().mockResolvedValue([]),
@@ -18,6 +33,15 @@ vi.mock('../../../resources/api/trips/services', () => ({
 
 const getTripMock = vi.mocked(getTrip);
 const getTripActivitiesMock = vi.mocked(getTripActivities);
+const trip: Trip = {
+  id: '1',
+  name: 'Férias de verão',
+  origin: 'Campina Grande',
+  startDate: '2027-01-10',
+  endDate: '2027-01-12',
+  durationDays: 3,
+  destination: null,
+};
 
 function activity(dayNumber: number, name: string, x: number): TripActivity {
   return {
@@ -31,18 +55,25 @@ function activity(dayNumber: number, name: string, x: number): TripActivity {
   };
 }
 
-function renderPage() {
+function renderPage(tripId = '1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/minhas-viagens/1']}>
-        <Routes>
-          <Route path="/minhas-viagens/:tripId" element={<TripDetailPage />} />
-        </Routes>
-      </MemoryRouter>
+      <SessionContext.Provider
+        value={{ ...getAuthSession(), uid: 'user', status: 'authenticated' }}
+      >
+        <MemoryRouter initialEntries={[`/minhas-viagens/${tripId}`]}>
+          <Routes>
+            <Route
+              path="/minhas-viagens/:tripId"
+              element={<TripDetailPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>
     </QueryClientProvider>,
   );
 }
@@ -50,14 +81,10 @@ function renderPage() {
 afterEach(cleanup);
 
 beforeEach(() => {
-  getTripMock.mockResolvedValue({
-    id: '1',
-    name: 'Férias de verão',
-    origin: 'Campina Grande',
-    startDate: '2027-01-10',
-    endDate: '2027-01-12',
-    durationDays: 3,
-  });
+  config.USE_MOCKS = true;
+  getTripMock.mockClear();
+  getTripActivitiesMock.mockClear();
+  getTripMock.mockResolvedValue(trip);
   getTripActivitiesMock.mockResolvedValue({
     lodging: { name: 'Hospedagem', mapPosition: { x: 0, y: 0 } },
     activities: [
@@ -142,6 +169,19 @@ describe('TripDetailPage', () => {
       await screen.findByText('Não foi possível carregar a viagem.'),
     ).toBeInTheDocument();
   });
-});
+  it('conecta as áreas de planejamento à viagem consultada no modo real', async () => {
+    config.USE_MOCKS = false;
+    const tripId = '12345678-1234-4234-8234-123456789abc';
+    getTripMock.mockResolvedValue({ ...trip, id: tripId });
+    renderPage(tripId);
 
-vi.mock('../../../commons/config/env', () => ({ USE_MOCKS: true }));
+    expect(
+      await screen.findByRole('region', { name: 'Paradas e roteiro diário' }),
+    ).toHaveTextContent(tripId);
+    expect(
+      screen.getByRole('region', { name: 'Explorar e carrinho' }),
+    ).toHaveTextContent(tripId);
+    expect(getTripMock.mock.calls[0]?.[0]).toBe(tripId);
+    expect(getTripActivitiesMock).not.toHaveBeenCalled();
+  });
+});

@@ -62,6 +62,25 @@
   text-decoration: underline;
 }
 
+.trip-detail__section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.trip-detail__section-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--color-link);
+}
+
+.trip-detail-page
+  :is(#trip-explore, #trip-cart, #trip-itineraries-title, #trip-days-title) {
+  scroll-margin-top: 6rem;
+}
+
 .trip-detail__empty {
   display: flex;
   flex-direction: column;

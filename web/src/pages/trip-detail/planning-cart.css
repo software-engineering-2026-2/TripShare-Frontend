@@ -1,0 +1,216 @@
+.planning-cart,
+.planning-cart__panel,
+.planning-cart__group,
+.planning-cart__editor,
+.planning-cart__editor fieldset {
+  display: grid;
+  gap: 1rem;
+}
+
+.planning-cart__panel {
+  scroll-margin-top: 7rem;
+}
+
+.planning-cart__header,
+.planning-cart__items > li,
+.planning-cart__filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.planning-cart__muted,
+.planning-cart__feedback {
+  color: var(--color-text-muted);
+}
+
+.planning-cart__feedback:empty {
+  height: 0;
+  margin: -0.5rem 0;
+}
+
+.planning-cart__count,
+.planning-cart__added {
+  width: fit-content;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-mint);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.planning-cart__group h3 {
+  font-size: 1.125rem;
+}
+
+.planning-cart__items,
+.planning-cart__places {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planning-cart__items > li {
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.planning-cart__places {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.planning-cart__place {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.planning-cart__place-content {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.85rem;
+}
+
+.planning-cart__place-content h3 {
+  font-size: 1.2rem;
+}
+
+.planning-cart__place-content > button {
+  justify-self: start;
+}
+
+.planning-cart__photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2;
+  object-fit: cover;
+}
+
+.planning-cart__photo-placeholder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-sun);
+}
+
+.planning-cart__photo-placeholder .journey-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+}
+
+.planning-cart__photo-placeholder span {
+  position: relative;
+  padding: 0.1rem 0.4rem;
+  background: var(--color-sun);
+  border-radius: var(--radius-control);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.planning-cart__place-details summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.planning-cart__place-details summary:focus-visible {
+  outline: 3px solid var(--color-focus-ring-strong);
+  outline-offset: 1px;
+}
+
+.planning-cart__place-details p + p {
+  margin-top: 0.35rem;
+}
+
+.planning-cart__hours {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.planning-cart__hours > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.planning-cart__hours dd {
+  margin: 0;
+}
+
+.planning-cart__actions,
+.planning-cart__empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.planning-cart__filters label,
+.planning-cart__category,
+.planning-cart__editor label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.planning-cart__category {
+  max-width: 20rem;
+}
+
+.planning-cart__filters label {
+  max-width: min(100%, 20rem);
+}
+
+.planning-cart__empty {
+  justify-content: space-between;
+  padding: 0.85rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+}
+
+.planning-cart__editor {
+  margin-top: 1rem;
+}
+
+.planning-cart__editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.planning-cart__editor .planning-cart__actions {
+  justify-content: flex-end;
+}
+
+.planning-cart__notice {
+  padding: 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-sun);
+}
+
+.planning-cart__notice ul {
+  margin: 0.35rem 0 0;
+  padding-inline-start: 1.25rem;
+}

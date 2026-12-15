@@ -8,7 +8,6 @@ import {
 
 interface TripListProps {
   trips: Trip[];
-  sessionOnly?: boolean;
   onNewTrip: () => void;
   onEditTrip: (trip: Trip) => void;
   onDeleteTrip: (trip: Trip) => void;
@@ -16,7 +15,6 @@ interface TripListProps {
 
 export default function TripList({
   trips,
-  sessionOnly = false,
   onNewTrip,
   onEditTrip,
   onDeleteTrip,
@@ -24,11 +22,7 @@ export default function TripList({
   if (trips.length === 0) {
     return (
       <div className="trip-list__empty">
-        <p className="trip-list__empty-title">
-          {sessionOnly
-            ? 'Nenhuma viagem nesta sessão'
-            : 'Você ainda não tem viagens'}
-        </p>
+        <p className="trip-list__empty-title">Você ainda não tem viagens</p>
         <p className="trip-list__empty-text">
           Crie a primeira para começar a montar seu roteiro.
         </p>
@@ -63,6 +57,11 @@ export default function TripList({
           <div className="trip-card__body">
             <div className="trip-card__header">
               <h2 className="trip-card__title">{trip.name}</h2>
+              {trip.destination && (
+                <p className="trip-card__info">
+                  {trip.destination.name} · {trip.destination.countryCode}
+                </p>
+              )}
             </div>
             <div className="trip-card__period">
               <p className="trip-card__info">

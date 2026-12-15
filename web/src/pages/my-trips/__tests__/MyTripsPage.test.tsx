@@ -33,6 +33,7 @@ const trip: Trip = {
   startDate: '2027-07-01',
   endDate: '2027-07-15',
   durationDays: 15,
+  destination: null,
 };
 
 function tripResponse(fields: object = {}) {
@@ -44,6 +45,7 @@ function tripResponse(fields: object = {}) {
     startDate: trip.startDate,
     endDate: trip.endDate,
     durationDays: trip.durationDays,
+    destination: trip.destination,
     createdAt: '2026-11-03T12:00:00Z',
     updatedAt: '2026-11-03T12:00:00Z',
     ...fields,
@@ -76,11 +78,40 @@ function respond(status: number, body?: object) {
   );
 }
 
-function renderPage(trips: Trip[] = [], currentUid: string = uid) {
+function respondTrips(
+  content: object[] = [],
+  page = 0,
+  totalElements = content.length,
+) {
+  const totalPages = Math.ceil(totalElements / 20);
+  respond(200, {
+    content,
+    page,
+    size: 20,
+    totalElements,
+    totalPages,
+    last: page + 1 >= totalPages,
+  });
+}
+
+function renderPage(
+  trips: Trip[] = [],
+  currentUid: string = uid,
+  total = trips.length,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  client.setQueryData(tripQueryKeys.list(uid), trips);
+  if (currentUid !== uid) {
+    client.setQueryData(tripQueryKeys.page(uid, 0, 20), { content: trips });
+  }
+  if (currentUid === uid)
+    respondTrips(
+      trips.map((item) => tripResponse(item)),
+      0,
+      total,
+    );
+  else respondTrips();
 
   render(
     <SessionContext.Provider
@@ -101,8 +132,10 @@ function renderPage(trips: Trip[] = [], currentUid: string = uid) {
   return userEvent.setup();
 }
 
-function lastRequest() {
-  const [url, options] = fetchMock.mock.calls.at(-1)!;
+function lastRequest(method?: string) {
+  const [url, options] = fetchMock.mock.calls
+    .filter(([, request]) => !method || request.method === method)
+    .at(-1)!;
   return {
     url,
     method: options.method,
@@ -113,6 +146,7 @@ function lastRequest() {
 
 async function openFormForCreate() {
   const user = renderPage();
+  await screen.findByText('Você ainda não tem viagens');
   await user.click(screen.getByRole('button', { name: 'Nova viagem' }));
   const dialog = within(screen.getByRole('dialog'));
   await user.type(dialog.getByLabelText('Nome'), 'Mochilão');
@@ -122,7 +156,7 @@ async function openFormForCreate() {
 async function openFormForEdit() {
   const user = renderPage([trip]);
   await user.click(
-    screen.getByRole('button', { name: 'Editar viagem Mochilão' }),
+    await screen.findByRole('button', { name: 'Editar viagem Mochilão' }),
   );
   return {
     user,
@@ -133,8 +167,9 @@ async function openFormForEdit() {
 async function openDeleteDialog(status = 200, body: object = preview) {
   const user = renderPage([trip]);
   respond(status, body);
+  if (status === 404) respondTrips();
   await user.click(
-    screen.getByRole('button', { name: 'Excluir viagem Mochilão' }),
+    await screen.findByRole('button', { name: 'Excluir viagem Mochilão' }),
   );
   return { user, dialog: within(screen.getByRole('alertdialog')) };
 }
@@ -150,24 +185,39 @@ afterEach(() => {
 });
 
 describe('Minhas Viagens com o backend real', () => {
-  it('mostra a lista da sessão atual e não chama GET /trips', () => {
+  it('recupera as viagens persistidas pelo GET /trips', async () => {
     renderPage([trip]);
     expect(
-      screen.getByRole('heading', { name: 'Mochilão' }),
+      await screen.findByRole('heading', { name: 'Mochilão' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/viagens criadas ou editadas nesta sessão/),
-    ).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lastRequest()).toMatchObject({
+      url: 'http://api.test/trips?page=0&size=20',
+      method: 'GET',
+      headers: { Authorization: 'Bearer firebase-id-token' },
+    });
   });
 
-  it('não exibe viagens de outro UID no cache', () => {
+  it('não exibe viagens de outro UID no cache', async () => {
     renderPage([trip], 'outra-conta');
-    expect(screen.getByText('Nenhuma viagem nesta sessão')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Você ainda não tem viagens'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Mochilão' }),
     ).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('mostra totais e solicita outra página de viagens', async () => {
+    const user = renderPage([trip], uid, 21);
+    const next = await screen.findByRole('button', { name: 'Próxima' });
+    expect(screen.getByText('21 viagens')).toBeInTheDocument();
+    respondTrips([tripResponse({ name: 'Viagem da segunda página' })], 1, 21);
+    await user.click(next);
+    expect(
+      await screen.findByRole('heading', { name: 'Viagem da segunda página' }),
+    ).toBeInTheDocument();
+    expect(lastRequest().url).toBe('http://api.test/trips?page=1&size=20');
   });
 
   it('cria uma viagem com período e mostra os dados devolvidos pelo backend', async () => {
@@ -178,10 +228,13 @@ describe('Minhas Viagens com o backend real', () => {
     fireEvent.change(dialog.getByLabelText('Data de término'), {
       target: { value: '2027-07-05' },
     });
-    respond(
-      201,
-      tripResponse({ origin: null, endDate: '2027-07-05', durationDays: 5 }),
-    );
+    const created = tripResponse({
+      origin: null,
+      endDate: '2027-07-05',
+      durationDays: 5,
+    });
+    respond(201, created);
+    respondTrips([created]);
     await user.click(dialog.getByRole('button', { name: 'Criar viagem' }));
 
     expect(
@@ -191,13 +244,12 @@ describe('Minhas Viagens com o backend real', () => {
     expect(screen.getByText('5 dias')).toBeInTheDocument();
     expect(screen.getByText('A definir')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(lastRequest()).toMatchObject({
+    expect(lastRequest('POST')).toMatchObject({
       url: 'http://api.test/trips',
       method: 'POST',
       headers: { Authorization: 'Bearer firebase-id-token' },
     });
-    expect(lastRequest().body).toEqual({
+    expect(lastRequest('POST').body).toEqual({
       name: 'Mochilão',
       startDate: '2027-07-01',
       endDate: '2027-07-05',
@@ -209,18 +261,19 @@ describe('Minhas Viagens com o backend real', () => {
     const name = dialog.getByLabelText('Nome');
     await user.clear(name);
     await user.type(name, 'Mochilão editado');
-    respond(200, tripResponse({ name: 'Mochilão editado' }));
+    const edited = tripResponse({ name: 'Mochilão editado' });
+    respond(200, edited);
+    respondTrips([edited]);
     await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Mochilão editado' }),
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(lastRequest()).toMatchObject({
+    expect(lastRequest('PATCH')).toMatchObject({
       url: `http://api.test/trips/${tripId}`,
       method: 'PATCH',
     });
-    expect(lastRequest().body).toEqual({ name: 'Mochilão editado' });
+    expect(lastRequest('PATCH').body).toEqual({ name: 'Mochilão editado' });
   });
 
   it('mostra os roteiros em conflito após 409 e mantém a viagem como estava', async () => {
@@ -273,20 +326,21 @@ describe('Minhas Viagens com o backend real', () => {
     );
 
     respond(204);
+    respondTrips();
     await user.click(dialog.getByRole('button', { name: 'Excluir viagem' }));
     expect(
-      await screen.findByText('Nenhuma viagem nesta sessão'),
+      await screen.findByText('Você ainda não tem viagens'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(lastRequest()).toMatchObject({
+    expect(lastRequest('DELETE')).toMatchObject({
       url: `http://api.test/trips/${tripId}?confirm=true`,
       method: 'DELETE',
       headers: { Authorization: 'Bearer firebase-id-token' },
     });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
-  it('bloqueia exclusão e remove a viagem da sessão quando a prévia responde 404', async () => {
+  it('bloqueia exclusão e recarrega a lista quando a prévia responde 404', async () => {
     const { dialog } = await openDeleteDialog(404, {
       status: 404,
       message: 'Trip not found',
@@ -297,7 +351,98 @@ describe('Minhas Viagens com o backend real', () => {
     expect(
       dialog.getByRole('button', { name: 'Excluir viagem' }),
     ).toBeDisabled();
-    expect(screen.getByText('Nenhuma viagem nesta sessão')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(
+      await screen.findByText('Você ainda não tem viagens'),
+    ).toBeInTheDocument();
+  });
+
+  it('salva um destino GeoNames antes de usar o UUID no PATCH', async () => {
+    const { user, dialog } = await openFormForEdit();
+    await user.click(dialog.getByRole('button', { name: 'Escolher destino' }));
+    await user.type(dialog.getByLabelText('Buscar localidade'), 'Lisboa');
+    const destination = {
+      id: '90000000-0000-0000-0000-000000000001',
+      name: 'Lisboa',
+      municipality: 'Lisboa',
+      region: null,
+      countryCode: 'PT',
+    };
+    respond(200, [
+      {
+        ...destination,
+        id: null,
+        source: 'GEONAMES',
+        externalId: '2267057',
+        country: 'Portugal',
+        latitude: 38.72,
+        longitude: -9.14,
+      },
+    ]);
+    await user.click(dialog.getByRole('button', { name: 'Buscar destino' }));
+    expect(lastRequest('GET').url).toBe(
+      'http://api.test/destinations?query=Lisboa&more=false',
+    );
+
+    respond(200, destination);
+    await user.click(
+      await dialog.findByRole('button', { name: 'Lisboa · PT' }),
+    );
+    expect(
+      await dialog.findByRole('button', { name: 'Trocar destino' }),
+    ).toBeEnabled();
+    expect(lastRequest('POST')).toMatchObject({
+      url: 'http://api.test/destinations',
+      body: { source: 'GEONAMES', externalId: '2267057' },
+    });
+
+    const edited = tripResponse({ destination });
+    respond(200, edited);
+    respondTrips([edited]);
+    await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
+    expect(await screen.findByText('Lisboa · PT')).toBeInTheDocument();
+    expect(lastRequest('PATCH').body).toEqual({
+      destinationId: destination.id,
+    });
+  });
+
+  it('cadastra um destino manual com coordenadas válidas e usa o UUID na criação', async () => {
+    const { user, dialog } = await openFormForCreate();
+    await user.type(dialog.getByLabelText('Data de início'), '2027-07-01');
+    await user.type(dialog.getByLabelText('Data de término'), '2027-07-15');
+    await user.click(dialog.getByRole('button', { name: 'Escolher destino' }));
+    await user.click(
+      dialog.getByRole('button', { name: 'Cadastrar destino manualmente' }),
+    );
+    await user.type(dialog.getByLabelText('Nome da localidade'), 'Vila Nova');
+    await user.type(dialog.getByLabelText('Código do país'), 'br');
+    await user.type(dialog.getByLabelText('Latitude'), '0');
+    await user.type(dialog.getByLabelText('Longitude'), '-35.1');
+    const destination = {
+      id: '90000000-0000-0000-0000-000000000002',
+      name: 'Vila Nova',
+      municipality: null,
+      region: null,
+      countryCode: 'BR',
+    };
+    respond(200, destination);
+    await user.click(dialog.getByRole('button', { name: 'Salvar destino' }));
+    expect(await dialog.findByText('Vila Nova · BR')).toBeInTheDocument();
+    expect(lastRequest('POST').body).toMatchObject({
+      name: 'Vila Nova',
+      countryCode: 'BR',
+      latitude: 0,
+      longitude: -35.1,
+    });
+
+    const created = tripResponse({ destination });
+    respond(201, created);
+    respondTrips([created]);
+    await user.click(dialog.getByRole('button', { name: 'Criar viagem' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Mochilão' }),
+    ).toBeInTheDocument();
+    expect(lastRequest('POST').body).toMatchObject({
+      destinationId: destination.id,
+    });
   });
 });

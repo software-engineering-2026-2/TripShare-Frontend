@@ -1,8 +1,13 @@
 import { tripQueryKeys } from '../../../resources/api/trips/tripQueryKeys';
-import { useMutation } from '@tanstack/react-query';
+import { useIsMutating, useMutation } from '@tanstack/react-query';
 import ActionButton from '../../../components/action-button/ActionButton';
+import DestinationPicker from '../../../components/destination-picker/DestinationPicker';
 import { ErrorState } from '../../../components/request-state/RequestState';
 import { useState } from 'react';
+import { USE_MOCKS } from '../../../commons/config/env';
+import type { Destination } from '../../../resources/api/destinations/contract';
+import { destinationSaveKey } from '../../../resources/api/destinations/queries';
+import { getApiMessage } from '../../../resources/client/http';
 import type {
   CreateTripInput,
   Trip,
@@ -77,6 +82,9 @@ export default function TripForm(props: TripFormProps) {
   const { onCancel, trip } = props;
   const isEditing = Boolean(trip);
   const [values, setValues] = useState(() => getInitialValues(trip));
+  const [destination, setDestination] = useState<Destination | null>(
+    trip?.destination ?? null,
+  );
   const [errors, setErrors] = useState<TripErrors>({});
   const [submitError, setSubmitError] = useState('');
   const [periodConflicts, setPeriodConflicts] = useState<ItineraryConflict[]>(
@@ -87,6 +95,8 @@ export default function TripForm(props: TripFormProps) {
     mutationFn: saveTrip,
   });
   const loading = submit.isPending;
+  const savingDestination =
+    useIsMutating({ mutationKey: destinationSaveKey }) > 0;
   // 403/404 no PATCH: a viagem não é do usuário ou foi excluída, então salvar de novo não adianta.
   const [isAccessDenied, setIsAccessDenied] = useState(false);
 
@@ -126,7 +136,7 @@ export default function TripForm(props: TripFormProps) {
   }
 
   function handleSubmit() {
-    if (loading) return;
+    if (loading || savingDestination) return;
     const nextErrors = validate(values);
     setErrors(nextErrors);
     setSubmitError('');
@@ -141,17 +151,31 @@ export default function TripForm(props: TripFormProps) {
   async function saveTrip() {
     try {
       if (props.trip) {
-        await props.onSubmit(getChanges(values, props.trip));
+        await props.onSubmit({
+          ...getChanges(values, props.trip),
+          ...(destination &&
+            destination.id !== props.trip.destination?.id && {
+              destinationId: destination.id,
+            }),
+        });
       } else {
         const origin = values.origin.trim();
         await props.onSubmit({
           name: values.name.trim(),
           ...(origin && { origin }),
+          ...(destination && { destinationId: destination.id }),
           startDate: values.startDate,
           endDate: values.endDate,
         });
       }
     } catch (error) {
+      if (getApiMessage(error) === 'Destination not found') {
+        setSubmitError(
+          'O destino selecionado não está mais disponível. Escolha outro destino.',
+        );
+        return;
+      }
+
       const conflicts = getPeriodConflicts(error);
 
       if (conflicts) {
@@ -250,6 +274,15 @@ export default function TripForm(props: TripFormProps) {
         )}
       </div>
 
+      {!USE_MOCKS && (
+        <DestinationPicker
+          value={destination}
+          onChange={setDestination}
+          disabled={loading}
+          allowClear={!trip?.destination}
+        />
+      )}
+
       <div className="new-trip-form__dates">
         <div className="new-trip-field">
           <label className="new-trip-field__label" htmlFor="trip-start-date">
@@ -328,7 +361,7 @@ export default function TripForm(props: TripFormProps) {
           className="form-button button-secondary"
           type="button"
           onClick={onCancel}
-          disabled={loading}
+          disabled={loading || savingDestination}
         >
           Cancelar
         </button>
@@ -337,7 +370,7 @@ export default function TripForm(props: TripFormProps) {
           type="submit"
           pending={loading}
           pendingLabel={loadingLabel}
-          disabled={isAccessDenied}
+          disabled={isAccessDenied || savingDestination}
         >
           {submitLabel}
         </ActionButton>

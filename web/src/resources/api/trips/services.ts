@@ -1,4 +1,5 @@
 import { USE_MOCKS } from '../../../commons/config/env';
+import type { ApiPage } from '../../client/http';
 import { requestAuthenticated } from '../../client/tripshare';
 import { apiRoutes } from '../paths';
 import {
@@ -18,6 +19,7 @@ import type {
   TripDeletionPreview,
   TripActivities,
   TripResponse,
+  TripsPage,
 } from './contract';
 
 function toTrip(response: TripResponse): Trip {
@@ -28,17 +30,31 @@ function toTrip(response: TripResponse): Trip {
     startDate: response.startDate,
     endDate: response.endDate,
     durationDays: response.durationDays,
+    destination: response.destination ?? null,
   };
 }
 
-export function getTrips(): Promise<Trip[]> {
-  // TODO(backend): GET /trips. Em modo real, a lista é mantida em memória por useTrips.
-  return USE_MOCKS ? mockGetTrips() : Promise.resolve([]);
+export async function getTrips(
+  page = 0,
+  size = 20,
+  signal?: AbortSignal,
+): Promise<TripsPage> {
+  if (USE_MOCKS) return mockGetTrips(page, size);
+  const response = await requestAuthenticated<ApiPage<TripResponse>>(
+    apiRoutes.trips.list,
+    { method: 'GET', query: { page, size }, signal },
+  );
+  return { ...response, content: response.content.map(toTrip) };
 }
 
-export function getTrip(id: string): Promise<Trip | null> {
-  // TODO(backend): GET /trips/{id}. Em modo real, use apenas a lista da sessão.
-  return USE_MOCKS ? mockGetTrip(id) : Promise.resolve(null);
+export async function getTrip(id: string, signal?: AbortSignal): Promise<Trip> {
+  if (USE_MOCKS) return mockGetTrip(id);
+  return toTrip(
+    await requestAuthenticated<TripResponse>(apiRoutes.trips.detail(id), {
+      method: 'GET',
+      signal,
+    }),
+  );
 }
 
 export function getTripActivities(

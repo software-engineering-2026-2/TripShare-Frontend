@@ -15,6 +15,7 @@ const trips: Trip[] = [
     startDate: '2027-01-10',
     endDate: '2027-01-20',
     durationDays: 11,
+    destination: null,
   },
   {
     id: '2',
@@ -23,6 +24,7 @@ const trips: Trip[] = [
     startDate: '2027-07-01',
     endDate: '2027-07-01',
     durationDays: 1,
+    destination: null,
   },
 ];
 
