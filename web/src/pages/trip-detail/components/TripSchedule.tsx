@@ -8,7 +8,6 @@ import {
 } from '../../../components/request-state/RequestState';
 import { useSession } from '../../../providers/session';
 import type {
-  TripDay,
   TripDayResponse,
   TripDaySummary,
 } from '../../../resources/api/days/contract';
@@ -19,18 +18,12 @@ import {
 } from '../../../resources/api/days/queries';
 import { clearTripDay } from '../../../resources/api/days/services';
 import { tripDiscoveryKeys } from '../../../resources/api/trip-discovery/queries';
-import {
-  formatDayLabel,
-  formatDuration,
-  getTimeOfDay,
-  TIME_OF_DAY,
-  toMinutes,
-  type TimeOfDay,
-} from '../../../resources/api/trips/itinerary';
+import { formatDayLabel } from '../../../resources/api/trips/itinerary';
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 import { ApiError } from '../../../resources/client/http';
 import DayWarnings from './DayWarnings';
 import GenerateItineraryDialog from './GenerateItineraryDialog';
+import DayView from './DayView';
 import TripDayEditor from './TripDayEditor';
 import TripItineraries from './TripItineraries';
 import '../schedule.css';
@@ -200,7 +193,7 @@ function SelectedDay({
         </div>
       </div>
       <DayWarnings warnings={day.warnings} days={days} />
-      <DayTimeline day={day} />
+      <DayView day={day} tripId={tripId} />
       {editing && (
         <TripDayEditor
           tripId={tripId}
@@ -300,85 +293,5 @@ function ClearDayDialog({
         )}
       </div>
     </Modal>
-  );
-}
-
-function DayTimeline({ day }: { day: TripDay }) {
-  const groups = new Map<
-    TimeOfDay,
-    { activity: TripDay['activities'][number]; index: number }[]
-  >();
-  day.activities.forEach((activity, index) => {
-    const shift = getTimeOfDay(toMinutes(activity.startsAt));
-    const group = groups.get(shift) ?? [];
-    group.push({ activity, index });
-    groups.set(shift, group);
-  });
-
-  return (
-    <div className="day-itinerary">
-      <div className="day-itinerary__endpoint">
-        <p className="day-itinerary__endpoint-label">Saída</p>
-        <time className="day-itinerary__endpoint-time">
-          {day.departureTime.slice(0, 5)}
-        </time>
-      </div>
-      {day.activities.length === 0 && (
-        <p className="trip-detail__day-empty">
-          Nenhuma atividade programada neste dia.
-        </p>
-      )}
-      {[...groups].map(([shift, items]) => (
-        <section
-          key={shift}
-          className={`day-itinerary__group time-of-day--${shift}`}
-          aria-label={TIME_OF_DAY[shift].label}
-        >
-          <header className="day-itinerary__group-header">
-            <h4 className="day-itinerary__group-title">
-              {TIME_OF_DAY[shift].label}
-            </h4>
-            <span className="day-itinerary__group-range">
-              {TIME_OF_DAY[shift].range}
-            </span>
-          </header>
-          <ol className="day-itinerary__list trip-schedule__timeline-list">
-            {items.map(({ activity, index }) => (
-              <li key={activity.id}>
-                <article className="day-itinerary__card">
-                  <span className="day-itinerary__number">{index + 1}</span>
-                  <div>
-                    <p className="day-itinerary__time">
-                      <time>{activity.startsAt.slice(0, 5)}</time> –{' '}
-                      <time dateTime={activity.endsAt}>
-                        {activity.endsAt.slice(11, 16)}
-                      </time>
-                      {activity.endsAt.slice(0, 10) !== day.date &&
-                        ' (dia seguinte)'}
-                    </p>
-                    <h5 className="day-itinerary__name">{activity.name}</h5>
-                    <p className="day-itinerary__details">
-                      {formatDuration(activity.durationMinutes)}
-                    </p>
-                    {activity.description && <p>{activity.description}</p>}
-                    {activity.locationPending && (
-                      <span className="day-itinerary__tag">
-                        Localização pendente
-                      </span>
-                    )}
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
-      <div className="day-itinerary__endpoint">
-        <p className="day-itinerary__endpoint-label">Retorno</p>
-        <time className="day-itinerary__endpoint-time">
-          {day.returnTime.slice(0, 5)}
-        </time>
-      </div>
-    </div>
   );
 }

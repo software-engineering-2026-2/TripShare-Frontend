@@ -1,4 +1,5 @@
-export type DayWarningCode = 'OUTSIDE_DAY_WINDOW' | 'OVERLAP';
+export type DayWarningCode =
+  'OUTSIDE_DAY_WINDOW' | 'OVERLAP' | 'CONSTRAINT_VIOLATED' | 'ESTIMATE_PENDING';
 
 export interface TripDayWarning {
   code: DayWarningCode;
