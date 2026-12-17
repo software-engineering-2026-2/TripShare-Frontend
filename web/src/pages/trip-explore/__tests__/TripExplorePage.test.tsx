@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionContext } from '../../../providers/session';
@@ -7,14 +13,16 @@ import { ApiError } from '../../../resources/client/http';
 import { requestAuthenticated } from '../../../resources/client/tripshare';
 import type { TripCartItem } from '../../../resources/api/trip-discovery/contract';
 import { render } from '../../../test/render';
-import PlanningCart from '../components/PlanningCart';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import TripExplorePage from '..';
 
 vi.mock('../../../resources/client/tripshare', () => ({
   requestAuthenticated: vi.fn(),
 }));
 
 const request = vi.mocked(requestAuthenticated);
-const trip = '/trips/trip';
+const tripId = '40000000-0000-0000-0000-000000000001';
+const trip = `/trips/${tripId}`;
 const cart = `${trip}/cart-items`;
 const itemPath = `${cart}/item`;
 const explore = `${trip}/explore`;
@@ -32,13 +40,34 @@ function renderCart() {
     <SessionContext.Provider
       value={{ ...getAuthSession(), uid: 'user', status: 'authenticated' }}
     >
-      <PlanningCart tripId="trip" />
+      <MemoryRouter initialEntries={[`/minhas-viagens/${tripId}/explorar`]}>
+        <Routes>
+          <Route
+            path="/minhas-viagens/:tripId/explorar"
+            element={<TripExplorePage />}
+          />
+          <Route
+            path="/minhas-viagens/:tripId"
+            element={<p>Roteiro aberto</p>}
+          />
+        </Routes>
+      </MemoryRouter>
     </SessionContext.Provider>,
   );
 }
 
 function mockCommonRequests(path: string) {
   switch (path) {
+    case trip:
+      return {
+        id: tripId,
+        name: 'Férias',
+        origin: null,
+        startDate: '2030-01-13',
+        endDate: '2030-01-13',
+        durationDays: 1,
+        destination: null,
+      };
     case days:
       return {
         revision: 1,
@@ -84,7 +113,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('PlanningCart', () => {
+describe('TripExplorePage', () => {
   it('repete a inclusão direta somente após confirmação e atualiza a consulta de dias', async () => {
     request.mockImplementation(async (path, options) => {
       if (path === cart && options.method === 'GET') {
@@ -112,17 +141,19 @@ describe('PlanningCart', () => {
     const user = userEvent.setup();
     renderCart();
     await user.click(
-      await screen.findByRole('button', { name: 'Adicionar Museu' }),
+      await screen.findByRole('button', {
+        name: 'Escolher dia e horário para Museu',
+      }),
     );
     const dialog = within(screen.getByRole('dialog'));
     await user.selectOptions(dialog.getByLabelText('Dia da visita'), 'day');
-    fireEvent.change(dialog.getByLabelText('Horário de início (opcional)'), {
+    fireEvent.change(dialog.getByLabelText('Horário de início'), {
       target: { value: '10:30' },
     });
     await user.click(dialog.getByRole('button', { name: 'Adicionar' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'A atividade se sobrepõe a outra atividade do dia.',
+      'A visita se sobrepõe a outra visita do dia.',
     );
     const postCalls = () =>
       request.mock.calls.filter(
@@ -134,7 +165,7 @@ describe('PlanningCart', () => {
       dialog.getByRole('button', { name: 'Confirmar inclusão' }),
     );
     expect(
-      await screen.findByText('Atração adicionada ao roteiro.'),
+      await screen.findByText('Museu entrou no roteiro.'),
     ).toBeInTheDocument();
     const expectedBody = {
       source: 'FOURSQUARE',
@@ -167,7 +198,7 @@ describe('PlanningCart', () => {
           : { unallocatedCount: 0, global: [], days: [] };
       }
       if (path === itemPath && options.method === 'PATCH') {
-        item = { ...initialItem, dayId: 'day', durationMinutes: 45 };
+        item = { ...item!, dayId: 'day', durationMinutes: 45 };
         return { cartItem: item, unallocatedCount: 1 };
       }
       if (
@@ -193,27 +224,14 @@ describe('PlanningCart', () => {
     const user = userEvent.setup();
     renderCart();
     await user.click(
-      await screen.findByRole('button', { name: 'Editar Parque' }),
+      await screen.findByRole('button', { name: 'Ajustar Parque' }),
     );
     const duration = screen.getByLabelText('Duração da visita (minutos)');
     await user.clear(duration);
     await user.type(duration, '45');
     await user.selectOptions(screen.getByLabelText('Dia da visita'), 'day');
-    await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByText('Item atualizado.')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: '13/01/2030' }),
-    ).toBeInTheDocument();
-    expect(request).toHaveBeenCalledWith(itemPath, {
-      method: 'PATCH',
-      body: { dayId: 'day', durationMinutes: 45 },
-    });
-
-    await user.click(
-      screen.getByRole('button', { name: 'Editar horário de Parque' }),
-    );
     await user.selectOptions(
-      screen.getByLabelText('Restrição de horário'),
+      screen.getByLabelText('Horário da visita'),
       'WINDOW',
     );
     await user.type(screen.getByLabelText('Início'), '14:00');
@@ -221,13 +239,27 @@ describe('PlanningCart', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(
       await screen.findByText(
-        'Restrição salva fora do horário de funcionamento registrado.',
+        /o horário fica fora do funcionamento registrado/,
       ),
     ).toBeInTheDocument();
-    expect(request).toHaveBeenCalledWith(`${itemPath}/time-constraint`, {
-      method: 'PUT',
-      body: { type: 'WINDOW', start: '14:00', end: '16:00' },
-    });
+    expect(
+      screen.getByRole('heading', { name: /^Dia 1 · .*13\/01/ }),
+    ).toBeInTheDocument();
+    // Visita maior: a janela é salva antes, para comportar a nova duração.
+    expect(
+      request.mock.calls
+        .filter(
+          ([path, { method }]) => path.startsWith(itemPath) && method !== 'GET',
+        )
+        .map(([path, options]) => [path, options.method, options.body]),
+    ).toEqual([
+      [
+        `${itemPath}/time-constraint`,
+        'PUT',
+        { type: 'WINDOW', start: '14:00', end: '16:00' },
+      ],
+      [itemPath, 'PATCH', { dayId: 'day', durationMinutes: 45 }],
+    ]);
 
     await user.click(screen.getByRole('button', { name: 'Remover Parque' }));
     expect(request).not.toHaveBeenCalledWith(itemPath, { method: 'DELETE' });
@@ -240,5 +272,37 @@ describe('PlanningCart', () => {
       await screen.findByText('O carrinho está vazio.'),
     ).toBeInTheDocument();
     expect(request).toHaveBeenCalledWith(itemPath, { method: 'DELETE' });
+  });
+
+  it('leva ao dia gerado depois de gerar o roteiro pelo carrinho', async () => {
+    request.mockImplementation(async (path, options) => {
+      if (path === cart)
+        return { unallocatedCount: 1, global: [initialItem], days: [] };
+      if (path === `${trip}/generate` && options.method === 'POST')
+        return {
+          revision: 2,
+          days: [{ id: 'day', date: '2030-01-13' }],
+          totals: [],
+          alerts: [],
+        };
+      return mockCommonRequests(path);
+    });
+    const user = userEvent.setup();
+    renderCart();
+
+    const generate = await screen.findByRole('button', {
+      name: 'Gerar roteiro',
+    });
+    await waitFor(() => expect(generate).toBeEnabled());
+    await user.click(generate);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Gerar roteiro',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Ver roteiro' }),
+    );
+    expect(await screen.findByText('Roteiro aberto')).toBeInTheDocument();
   });
 });

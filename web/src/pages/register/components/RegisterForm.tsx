@@ -566,7 +566,7 @@ export default function RegisterForm({
             <div className="register-group__fields">
               <div className="register-field">
                 <label className="register-field__label" htmlFor="bio">
-                  Bio (opcional)
+                  Bio
                 </label>
                 <textarea
                   className="form-control register-field__input register-field__textarea"
@@ -593,7 +593,7 @@ export default function RegisterForm({
 
               <div className="register-field">
                 <label className="register-field__label" htmlFor="hometown">
-                  Cidade natal (opcional)
+                  Cidade natal
                 </label>
                 <input
                   className="form-control register-field__input"

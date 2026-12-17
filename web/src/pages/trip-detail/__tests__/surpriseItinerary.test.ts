@@ -10,6 +10,7 @@ import {
   getTripExplore,
   updateTripCartItemTimeConstraint,
 } from '../../../resources/api/trip-discovery/services';
+import { suggestedDuration } from '../../../resources/api/trip-discovery/placeTypes';
 import { ApiError } from '../../../resources/client/http';
 import {
   loadSurprisePlaces,
@@ -17,7 +18,6 @@ import {
   pickSurprisePlaces,
   runSurpriseItinerary,
   SurpriseError,
-  surpriseDuration,
   surprisePaces,
   visitDuration,
 } from '../components/surpriseItinerary';
@@ -157,11 +157,11 @@ describe('pickSurprisePlaces', () => {
   });
 
   it('usa a estimativa do catálogo ou a duração típica do tipo', () => {
-    expect(surpriseDuration(card('a', 'MUSEUM'))).toBe(120);
+    expect(suggestedDuration(card('a', 'MUSEUM'))).toBe(120);
     expect(
-      surpriseDuration(card('b', 'MUSEUM', { estimatedDurationMinutes: 45 })),
+      suggestedDuration(card('b', 'MUSEUM', { estimatedDurationMinutes: 45 })),
     ).toBe(45);
-    expect(surpriseDuration(card('c', null))).toBe(60);
+    expect(suggestedDuration(card('c', null))).toBe(60);
   });
 });
 

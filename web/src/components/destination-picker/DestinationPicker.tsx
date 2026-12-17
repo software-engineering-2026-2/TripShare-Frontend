@@ -18,6 +18,9 @@ interface DestinationPickerProps {
   onChange: (value: Destination | null) => void;
   disabled?: boolean;
   allowClear?: boolean;
+  /** Já abre na busca, sem passar por “Escolher destino”. */
+  defaultOpen?: boolean;
+  hint?: string;
 }
 
 const manualFields = [
@@ -29,13 +32,13 @@ const manualFields = [
   },
   {
     name: 'municipality',
-    label: 'Município (opcional)',
+    label: 'Município',
     maxLength: 120,
     placeholder: 'Ex.: Rio de Janeiro…',
   },
   {
     name: 'region',
-    label: 'Região (opcional)',
+    label: 'Região',
     maxLength: 120,
     placeholder: 'Ex.: RJ…',
   },
@@ -165,7 +168,7 @@ function ManualDestination({
         className="form-button button-secondary"
         type="button"
         pending={pending}
-        pendingLabel="Salvando destino..."
+        pendingLabel="Salvando destino…"
         onClick={save}
       >
         Salvar destino
@@ -179,9 +182,11 @@ export default function DestinationPicker({
   onChange,
   disabled = false,
   allowClear = true,
+  defaultOpen = false,
+  hint,
 }: DestinationPickerProps) {
   const id = useId();
-  const [changing, setChanging] = useState(false);
+  const [changing, setChanging] = useState(defaultOpen);
   const [manual, setManual] = useState(false);
   const [query, setQuery] = useState('');
   const [country, setCountry] = useState('');
@@ -245,7 +250,8 @@ export default function DestinationPicker({
       className="destination-picker"
       disabled={disabled || save.isPending}
     >
-      <legend>Destino (opcional)</legend>
+      <legend>Destino</legend>
+      {hint && !value && <p className="destination-picker__hint">{hint}</p>}
       {value && (
         <div className="destination-picker__actions">
           <strong>{formatDestination(value)}</strong>
@@ -280,14 +286,14 @@ export default function DestinationPicker({
             />
           ) : (
             <>
-              <div className="destination-picker__fields">
+              <div className="destination-picker__search">
                 <div className="destination-picker__field">
                   <label htmlFor={`${id}-name`}>Buscar localidade</label>
                   <input
                     id={`${id}-name`}
                     className="form-control"
                     type="search"
-                    placeholder="Digite uma cidade, ex.: Rio de Janeiro…"
+                    placeholder="Ex.: Recife…"
                     maxLength={100}
                     value={query}
                     onChange={(event) => {
@@ -298,13 +304,11 @@ export default function DestinationPicker({
                   />
                 </div>
                 <div className="destination-picker__field">
-                  <label htmlFor={`${id}-country`}>
-                    Código do país (opcional)
-                  </label>
+                  <label htmlFor={`${id}-country`}>País</label>
                   <input
                     id={`${id}-country`}
                     className="form-control"
-                    placeholder="Ex.: BR para Brasil…"
+                    placeholder="Ex.: BR…"
                     maxLength={2}
                     value={country}
                     onChange={(event) => {
@@ -314,17 +318,17 @@ export default function DestinationPicker({
                     onKeyDown={(event) => handleEnter(event, submitSearch)}
                   />
                 </div>
+                <button
+                  className="form-button button-secondary"
+                  type="button"
+                  onClick={submitSearch}
+                >
+                  Buscar destino
+                </button>
               </div>
-              <button
-                className="form-button button-secondary"
-                type="button"
-                onClick={submitSearch}
-              >
-                Buscar destino
-              </button>
               {error && <ErrorState>{error}</ErrorState>}
               {search.isFetching && (
-                <LoadingState>Buscando destinos...</LoadingState>
+                <LoadingState>Buscando destinos…</LoadingState>
               )}
               {search.isError && (
                 <ErrorState onRetry={() => void search.refetch()}>
@@ -377,9 +381,7 @@ export default function DestinationPicker({
                   )}
                 </>
               )}
-              {save.isPending && (
-                <LoadingState>Salvando destino...</LoadingState>
-              )}
+              {save.isPending && <LoadingState>Salvando destino…</LoadingState>}
             </>
           )}
           {save.isError && (
@@ -389,7 +391,7 @@ export default function DestinationPicker({
           )}
           <div className="destination-picker__actions">
             <button
-              className="form-button button-secondary"
+              className="destination-picker__link"
               type="button"
               onClick={() => {
                 save.reset();
@@ -399,11 +401,11 @@ export default function DestinationPicker({
               {manual ? 'Voltar à busca' : 'Cadastrar destino manualmente'}
             </button>
             <button
-              className="form-button button-secondary"
+              className="destination-picker__link"
               type="button"
               onClick={cancelChange}
             >
-              {value ? 'Manter destino atual' : 'Fechar seleção de destino'}
+              {value ? 'Manter destino atual' : 'Decidir depois'}
             </button>
           </div>
         </>

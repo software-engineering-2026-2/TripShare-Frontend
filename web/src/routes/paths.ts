@@ -36,13 +36,21 @@ export const routes = {
   login: routePatterns.login,
   passwordRecovery: routePatterns.passwordRecovery,
   trips: routePatterns.trips,
-  trip: (tripId: string) =>
-    routePatterns.trip.replace(':tripId', encodeURIComponent(tripId)),
+  trip: (tripId: string, day?: number) => {
+    const path = routePatterns.trip.replace(
+      ':tripId',
+      encodeURIComponent(tripId),
+    );
+    return day ? `${path}?dia=${day}` : path;
+  },
   tripPlaces: (tripId: string, page?: number) =>
     withPage(
       routePatterns.tripPlaces.replace(':tripId', encodeURIComponent(tripId)),
       page,
     ),
+  /** Explorar já filtrado pelo destino de uma parada. */
+  tripStopPlaces: (tripId: string, stopId: string) =>
+    `${routes.tripPlaces(tripId)}?${new URLSearchParams({ parada: stopId })}`,
   place: (placeId: string, tripId?: string, page = 0) => {
     const path = routePatterns.place.replace(
       ':placeId',

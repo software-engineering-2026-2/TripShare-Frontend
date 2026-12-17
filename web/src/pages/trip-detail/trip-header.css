@@ -1,0 +1,216 @@
+/*
+ * Capa da viagem: um campo coral com o percurso desenhado e as duas áreas
+ * da viagem como abas que se abrem sobre o conteúdo da página.
+ */
+.trip-header {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+  overflow: hidden;
+  padding: 1rem clamp(1.25rem, 3.5vw, 2.75rem) 0;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-radius: 28px;
+}
+
+.trip-header__art {
+  position: absolute;
+  z-index: -1;
+  right: -2.5rem;
+  bottom: -5.5rem;
+  width: min(42%, 27rem);
+  color: var(--color-on-primary);
+  pointer-events: none;
+}
+
+.trip-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.trip-header__back,
+.trip-header__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  color: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.trip-header__back {
+  text-decoration: none;
+}
+
+.trip-header__back:hover {
+  text-decoration: underline;
+}
+
+.trip-header__edit {
+  padding: 0 1rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-control);
+  transition: background-color 160ms;
+}
+
+.trip-header__edit:hover {
+  background: var(--color-sun);
+}
+
+.trip-header :focus-visible {
+  outline-color: var(--color-on-primary);
+  outline-offset: 2px;
+}
+
+.trip-header__identity {
+  display: grid;
+  gap: 0.9rem;
+  max-width: min(100%, 46rem);
+}
+
+.trip-header h1 {
+  font-size: clamp(2.1rem, 4.6vw, 3.75rem);
+  letter-spacing: -0.055em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.trip-header__facts {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.trip-header__facts li:not(:last-child)::after {
+  margin-inline: 0.6rem;
+  content: '·';
+}
+
+.trip-header__stops {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-weight: 600;
+}
+
+.trip-header__stops ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-header__stops li > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.3rem 0.9rem;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.trip-header__stops li > span {
+  border-style: dashed;
+}
+
+.trip-header__stops a {
+  text-decoration: none;
+  transition: background-color 160ms;
+}
+
+.trip-header__stops a:hover {
+  background: #3020261a;
+}
+
+.trip-header__status {
+  justify-self: start;
+  padding: 0.2rem 0.75rem;
+  color: var(--color-text);
+  background: var(--color-sun);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.trip-header__tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.trip-header__tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0.5rem clamp(0.9rem, 2vw, 1.5rem);
+  color: inherit;
+  border-radius: 16px 16px 0 0;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 160ms;
+}
+
+.trip-header__tabs a:hover {
+  background: #3020261a;
+}
+
+.trip-header__tabs a.active {
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+.trip-header__tabs a:focus-visible {
+  outline-offset: -5px;
+}
+
+.trip-header__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding-inline: 0.4rem;
+  color: var(--color-surface);
+  background: var(--color-text);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .trip-header {
+    border-radius: 22px;
+  }
+
+  /* Sem espaço livre, o desenho passaria por trás dos textos. */
+  .trip-header__art {
+    display: none;
+  }
+
+  .trip-header__facts {
+    font-size: 0.95rem;
+  }
+
+  .trip-header__tabs a {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 0.6rem;
+  }
+}

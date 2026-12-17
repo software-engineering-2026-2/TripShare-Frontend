@@ -7,7 +7,6 @@ import type {
 } from '../../../resources/api/places/contract';
 import { CATEGORY_LABELS } from '../../../resources/api/places/placeFormat';
 import {
-  formatCoordinates,
   formatDuration,
   formatWeekHours,
 } from '../../../resources/api/places/placeDetailsFormat';
@@ -156,10 +155,6 @@ export default function PlaceDetails({
         </SectionHeading>
         <dl className="place-details__info-list">
           <InfoRow label="Endereço" value={place.address} />
-          <InfoRow
-            label="Coordenadas"
-            value={place.coordinates && formatCoordinates(place.coordinates)}
-          />
           <InfoRow
             label="Duração estimada da visita"
             value={

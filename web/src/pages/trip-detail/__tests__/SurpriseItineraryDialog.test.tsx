@@ -70,7 +70,7 @@ describe('SurpriseItineraryDialog', () => {
       screen.getByRole('radio', { name: 'Médio · 6 atrações por dia' }),
     ).toBeChecked();
     expect(
-      await screen.findByText(/Dia 1 · 14\/01 já tem atividades/),
+      await screen.findByText(/Dia 1 · 14\/01 já tem visitas/),
     ).toBeVisible();
 
     await user.click(screen.getByRole('checkbox', { name: /Dia 1/ }));

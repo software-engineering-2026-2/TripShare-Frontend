@@ -5,6 +5,9 @@ import type {
   TripDay,
   TripDayResponse,
 } from '../../../resources/api/days/contract';
+import type { TripCartItem } from '../../../resources/api/trip-discovery/contract';
+import { formatTime } from '../../../resources/api/trips/itinerary';
+import { estimateLeg } from './routeEstimate';
 
 const LOCAL_TIME =
   '([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9])(?:[.]([0-9]{1,6}))?)?';
@@ -59,6 +62,112 @@ export function timeValue(value: string) {
   );
 }
 
+/** "09:00:00" vira "09:00"; segundos diferentes de zero são mantidos. */
+export function shortTime(value: string) {
+  return value.replace(/^(\d{2}:\d{2}):00(?:\.0+)?$/, '$1');
+}
+
+const DAY_MINUTES = 24 * 60;
+const DEFAULT_VISIT_MINUTES = 60;
+
+/**
+ * Próximo horário livre do dia: depois da última visita, mais o deslocamento
+ * até o novo lugar quando os dois têm localização. Arredonda para 5 minutos.
+ */
+export function nextFreeStart(
+  drafts: ActivityDraft[],
+  dayId: string,
+  departureTime: string,
+  place?: Pick<TripCartItem, 'latitude' | 'longitude'>,
+) {
+  let last: { draft: ActivityDraft; end: number } | undefined;
+  for (const draft of drafts) {
+    const end = timeValue(draft.startsAt) + Number(draft.durationMinutes);
+    if (draft.dayId === dayId && end > (last?.end ?? -1)) last = { draft, end };
+  }
+  if (!last) return shortTime(departureTime);
+  const travel =
+    last.draft.latitude &&
+    last.draft.longitude &&
+    place?.latitude != null &&
+    place.longitude != null
+      ? estimateLeg(
+          {
+            latitude: Number(last.draft.latitude),
+            longitude: Number(last.draft.longitude),
+          },
+          { latitude: place.latitude, longitude: place.longitude },
+        ).minutes
+      : 0;
+  const next = Math.ceil((last.end + travel) / 5) * 5;
+  return next < DAY_MINUTES ? formatTime(next) : shortTime(departureTime);
+}
+
+export function newVisit(dayId: string, startsAt: string): ActivityDraft {
+  return {
+    key: crypto.randomUUID(),
+    dayId,
+    name: '',
+    description: '',
+    startsAt,
+    durationMinutes: String(DEFAULT_VISIT_MINUTES),
+    latitude: '',
+    longitude: '',
+    timeConstraint: 'FREE',
+  };
+}
+
+/** Leva um item do carrinho para o dia, respeitando a restrição de horário. */
+export function fromCartItem(
+  item: TripCartItem,
+  dayId: string,
+  freeStart: string,
+): ActivityDraft {
+  const { constraintStart, constraintEnd } = item;
+  const start = timeValue(freeStart);
+  const fitsWindow =
+    item.timeConstraint === 'WINDOW' &&
+    start >= timeValue(constraintStart ?? '') &&
+    start + item.durationMinutes <= timeValue(constraintEnd ?? '');
+  return {
+    key: item.id,
+    dayId,
+    cartItemId: item.id,
+    placeId: item.placeId,
+    assignedDayId: item.dayId,
+    name: item.name,
+    description: item.description ?? '',
+    startsAt:
+      item.timeConstraint === 'FREE' || fitsWindow
+        ? freeStart
+        : shortTime(constraintStart ?? freeStart),
+    durationMinutes: String(item.durationMinutes),
+    latitude: String(item.latitude ?? ''),
+    longitude: String(item.longitude ?? ''),
+    timeConstraint: item.timeConstraint,
+    constraintStart,
+    constraintEnd,
+  };
+}
+
+/** Resumo do que será salvo, para saber se há alterações não salvas. */
+export function draftSnapshot(
+  window: Pick<TripDay, 'departureTime' | 'returnTime'>,
+  drafts: ActivityDraft[],
+  returnIds: string[],
+) {
+  const filled = drafts.filter(
+    ({ activity, cartItemId, name, description }) =>
+      activity || cartItemId || name.trim() || description.trim(),
+  );
+  return JSON.stringify([
+    window.departureTime,
+    window.returnTime,
+    returnIds,
+    filled.map((draft) => ({ ...draft, activity: undefined })),
+  ]);
+}
+
 export function fromActivity(
   activity: ScheduledActivity,
   dayId: string,
@@ -70,7 +179,7 @@ export function fromActivity(
     placeId: activity.placeId,
     name: activity.name,
     description: activity.description ?? '',
-    startsAt: activity.startsAt,
+    startsAt: shortTime(activity.startsAt),
     durationMinutes: String(activity.durationMinutes),
     latitude: String(activity.latitude ?? ''),
     longitude: String(activity.longitude ?? ''),
@@ -109,7 +218,7 @@ function toEdit(draft: ActivityDraft, position: number): TripActivityEdit {
 export function validateActivity(draft: ActivityDraft) {
   const name = draft.name.trim();
   if (!name || name.length > 160)
-    return 'Informe um nome de até 160 caracteres para cada atividade.';
+    return 'Informe um nome de até 160 caracteres para cada visita.';
   const start = timeValue(draft.startsAt);
   if (!Number.isFinite(start)) return `Informe um horário válido para ${name}.`;
   const duration = Number(draft.durationMinutes);
@@ -143,6 +252,28 @@ function preservedActivity(
   position: number,
 ): TripActivityEdit {
   return { activityId: activity.id, startsAt: activity.startsAt, position };
+}
+
+/** Mantém o dia como está e troca só a observação de uma visita. */
+export function buildNoteSave(
+  { revision, day }: TripDayResponse,
+  activityId: string,
+  note: string,
+): SaveTripDaysInput {
+  return {
+    revision,
+    days: [
+      {
+        dayId: day.id,
+        departureTime: day.departureTime,
+        returnTime: day.returnTime,
+        activities: day.activities.map((activity, position) => ({
+          ...preservedActivity(activity, position),
+          ...(activity.id === activityId && { description: note }),
+        })),
+      },
+    ],
+  };
 }
 
 export function buildDaySave(

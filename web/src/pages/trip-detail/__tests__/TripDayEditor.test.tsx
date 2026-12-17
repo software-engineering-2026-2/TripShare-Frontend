@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SessionContext } from '../../../providers/session';
@@ -113,15 +120,16 @@ it('move uma atividade preservando o dia de destino e confirma o mesmo comando d
   });
 
   const { onClose, onRefresh } = renderEditor();
+  await user.click(screen.getByRole('button', { name: 'Editar Museu' }));
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Dia da atividade' }),
+    screen.getByRole('combobox', { name: 'Dia da visita' }),
     'two',
   );
   await user.click(screen.getByRole('button', { name: 'Salvar roteiro' }));
   const confirm = await screen.findByRole('button', {
     name: 'Confirmar avisos e salvar',
   });
-  expect(screen.getByText(/Horários de atividades sobrepostos/)).toBeVisible();
+  expect(screen.getByText(/Horários de visitas sobrepostos/)).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
 
   await user.click(confirm);
@@ -166,8 +174,9 @@ it('pede uma nova consulta ao detectar uma revisão mais recente durante a movim
   );
   const { onClose, onRefresh } = renderEditor();
 
+  await user.click(screen.getByRole('button', { name: 'Editar Museu' }));
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Dia da atividade' }),
+    screen.getByRole('combobox', { name: 'Dia da visita' }),
     'two',
   );
   await user.click(screen.getByRole('button', { name: 'Salvar roteiro' }));
@@ -182,4 +191,80 @@ it('pede uma nova consulta ao detectar uma revisão mais recente durante a movim
   await user.click(reload);
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(onRefresh).toHaveBeenCalledOnce();
+});
+
+it('sugere o próximo horário livre para cada visita nova', async () => {
+  const user = userEvent.setup();
+  request.mockResolvedValue({
+    ...cart,
+    global: [
+      {
+        id: 'cart-item',
+        name: 'Mirante',
+        durationMinutes: 30,
+        timeConstraint: 'FREE',
+      },
+    ],
+  });
+  renderEditor();
+
+  await user.selectOptions(
+    await screen.findByRole('combobox', { name: 'Adicionar do carrinho' }),
+    'cart-item',
+  );
+  await user.click(screen.getByRole('button', { name: 'Adicionar ao dia' }));
+  const start = (name: string) =>
+    within(screen.getByRole('group', { name })).getByLabelText(
+      'Horário de início',
+    );
+  expect(start('Mirante')).toHaveValue('11:30');
+
+  await user.click(screen.getByRole('button', { name: /Nova visita manual/ }));
+  expect(start('Nova visita 3')).toHaveValue('12:00');
+});
+
+it('abre a visita com problema em vez de só listar o erro', async () => {
+  const user = userEvent.setup();
+  request.mockResolvedValue(cart);
+  renderEditor();
+
+  await user.click(screen.getByRole('button', { name: 'Editar Museu' }));
+  await user.clear(screen.getByLabelText('Duração em minutos'));
+  await user.click(screen.getByRole('button', { name: 'Fechar Museu' }));
+  expect(screen.queryByLabelText('Duração em minutos')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Salvar roteiro' }));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Informe uma duração de 1 a 1440 minutos para Museu.',
+  );
+  expect(screen.getByLabelText('Duração em minutos')).toBeInTheDocument();
+});
+
+it('pergunta antes de descartar alterações, inclusive com Esc', async () => {
+  const user = userEvent.setup();
+  request.mockResolvedValue(cart);
+  const { onClose } = renderEditor();
+  const start = screen.getByLabelText('Horário de início');
+  await user.clear(start);
+  await user.type(start, '11:00');
+
+  fireEvent(
+    screen.getByRole('dialog'),
+    new Event('cancel', { cancelable: true }),
+  );
+  expect(onClose).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
+  expect(start).toHaveValue('11:00');
+
+  await user.click(screen.getByRole('button', { name: 'Fechar janela' }));
+  await user.click(screen.getByRole('button', { name: 'Descartar' }));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('fecha sem perguntar quando nada mudou', async () => {
+  const user = userEvent.setup();
+  request.mockResolvedValue(cart);
+  const { onClose } = renderEditor();
+  await user.click(screen.getByRole('button', { name: 'Fechar janela' }));
+  expect(onClose).toHaveBeenCalledOnce();
 });

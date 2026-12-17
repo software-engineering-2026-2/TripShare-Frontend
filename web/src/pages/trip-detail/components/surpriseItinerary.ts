@@ -17,30 +17,9 @@ import {
   getTripExplore,
   updateTripCartItemTimeConstraint,
 } from '../../../resources/api/trip-discovery/services';
+import { suggestedDuration } from '../../../resources/api/trip-discovery/placeTypes';
 import { toMinutes } from '../../../resources/api/trips/itinerary';
 import { ApiError } from '../../../resources/client/http';
-
-/** Duração sugerida quando o catálogo não informa a estimativa da visita. */
-const typeDurations: Record<string, number> = {
-  MUSEUM: 120,
-  CULTURAL_CENTER: 90,
-  WINERY: 120,
-  VENUE: 120,
-  RELIGIOUS: 45,
-  BEACH: 150,
-  NATURE: 180,
-  PARK: 90,
-  LANDMARK: 60,
-  SHOPPING_MALL: 120,
-  MARKET: 60,
-  STORE: 45,
-  RESTAURANT: 90,
-  SNACK_BAR: 45,
-  BAR: 90,
-  CAFE: 45,
-  BAKERY: 30,
-  DESSERT: 30,
-};
 
 const foodTypes = new Set([
   'RESTAURANT',
@@ -122,18 +101,13 @@ export interface SurprisePick {
   period?: SurprisePeriod;
 }
 
-export function surpriseDuration(card: ExploreCard) {
-  const typical = card.placeType ? typeDurations[card.placeType] : undefined;
-  return card.estimatedDurationMinutes ?? typical ?? 60;
-}
-
 /** Limita a visita para que todas as atrações do ritmo caibam no dia. */
 export function visitDuration(card: ExploreCard, perDay: number) {
   const window = toMinutes(SURPRISE_RETURN) - toMinutes(SURPRISE_DEPARTURE);
   const cap = Math.floor(
     (window - (perDay - 1) * TRAVEL_ALLOWANCE_MIN) / perDay,
   );
-  return Math.max(MIN_VISIT_MIN, Math.min(surpriseDuration(card), cap));
+  return Math.max(MIN_VISIT_MIN, Math.min(suggestedDuration(card), cap));
 }
 
 /** Dia da semana ISO (1 = segunda, 7 = domingo), como em `openingHours`. */
@@ -445,7 +419,7 @@ export async function runSurpriseItinerary({
     }
   } catch {
     throw new SurpriseError(
-      `Incluímos ${added} ${added === 1 ? 'atração' : 'atrações'} no carrinho, mas não foi possível gerar todos os dias. Use "Gerar roteiro do dia" no roteiro diário para tentar de novo.`,
+      `Incluímos ${added} ${added === 1 ? 'atração' : 'atrações'} no carrinho, mas não foi possível gerar todos os dias. Abra cada dia no roteiro e use “Gerar roteiro deste dia” para tentar de novo.`,
     );
   }
 

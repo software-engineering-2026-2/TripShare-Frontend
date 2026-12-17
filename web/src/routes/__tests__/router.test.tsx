@@ -101,20 +101,15 @@ describe('navegação e parâmetros', () => {
     expect(getPlacesMock).not.toHaveBeenCalled();
   });
 
-  it('abre um link direto para um lugar pelo catálogo e volta à página de origem', async () => {
-    const { router } = renderRoutes(routes.place(placeId, tripId, 1));
+  it('abre um link direto para um lugar e volta ao roteiro da viagem', async () => {
+    const { router } = renderRoutes(routes.place(placeId, tripId));
     expect(
       await screen.findByRole('heading', { name: 'Museu do Amanhã' }),
     ).toBeInTheDocument();
     expect(getPlaceMock).toHaveBeenCalledWith(placeId, expect.any(AbortSignal));
-    expect(getPlacesMock).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('link', { name: 'Voltar' }));
-    expect(router.state.location.pathname + router.state.location.search).toBe(
-      routes.tripPlaces(tripId, 1),
-    );
-    expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
-    expect(getPlacesMock).toHaveBeenCalledWith(tripId, 1, 20, expect.any(AbortSignal));
+    expect(router.state.location.pathname).toBe(routes.trip(tripId));
   });
 
   it('consulta diretamente um lugar sem contexto de viagem', async () => {

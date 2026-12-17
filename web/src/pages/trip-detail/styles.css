@@ -62,18 +62,6 @@
   text-decoration: underline;
 }
 
-.trip-detail-page
-  :is(
-    #trip-explore,
-    #trip-cart,
-    #trip-generate,
-    #trip-planner,
-    #trip-itineraries-title,
-    #trip-days-title
-  ) {
-  scroll-margin-top: 6rem;
-}
-
 .trip-detail__empty {
   display: flex;
   flex-direction: column;

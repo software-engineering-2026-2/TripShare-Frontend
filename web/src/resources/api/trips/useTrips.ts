@@ -62,8 +62,9 @@ export function useTripActions() {
   const { client, uid, refreshList, onAccessError } = useTripsCache();
 
   async function create(input: CreateTripInput) {
-    await createTrip(input);
+    const trip = await createTrip(input);
     void refreshList();
+    return trip;
   }
 
   async function update(id: string, input: UpdateTripInput) {

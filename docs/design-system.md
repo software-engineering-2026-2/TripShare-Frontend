@@ -15,18 +15,23 @@ O TripShare é uma aplicação de planejamento de viagens. A interface prioriza 
 | Destaques suaves | `--color-surface-accent` | `#FFEDE8` |
 | Catálogo e detalhes ilustrados | `--color-sun` | `#FFE5A3` |
 | Cartões e perfil | `--color-mint` | `#DCEBE3` |
+| Observações do usuário no roteiro | `--color-note` | `#8A4A44` |
+| Contorno de campos e filtros (3:1) | `--color-border-control` | `#8F8792` |
 
 Bricolage Grotesque dá personalidade aos títulos e à marca. DM Sans mantém formulários, metadados e controles legíveis. Os dois arquivos WOFF2 variáveis somam aproximadamente 78 KB e são servidos pelo frontend. As licenças SIL Open Font License estão ao lado das fontes em `web/public/fonts/`. Não há dependência de Google Fonts no navegador. Se a fonte não carregar, as famílias alternativas continuam disponíveis.
+
+Cada tela tem uma única ação principal em coral. Use “carrinho” para o que ainda não tem horário, “visita” para o que está no dia e “roteiro” para o conjunto.
 
 Os tokens globais ficam em `web/src/commons/styles/global.css`. Cores de turnos e mapas conservam seu significado. O coral não substitui cores de avisos, turnos ou ícones oficiais de terceiros.
 
 ## Composição por tela
 
 - Login e cadastro usam `AuthLayout`, com um painel coral e uma ilustração de percurso. Em celular, esse painel vira uma abertura compacta. O formulário mantém seu foco e seus valores durante a digitação.
-- Minhas Viagens tem um cabeçalho ilustrado e cartões inspirados em cartões de viagem. Origem, nome, datas e duração têm hierarquias diferentes. Os totais vêm dos dados disponíveis.
-- O catálogo usa uma abertura amarela com bússola, fotografias do catálogo e informação de bairro e horário. Imagens ausentes têm uma ilustração identificada como ausência de foto.
+- Minhas Viagens tem um cabeçalho ilustrado e cartões inspirados em cartões de viagem. O destino é o título do cartão; a situação (“Faltam 12 dias”, “Em andamento”) é calculada pelas datas. O cartão inteiro abre a viagem.
+- No modo de demonstração, o catálogo usa uma abertura amarela com bússola, fotografias do catálogo e informação de bairro e horário. Imagens ausentes têm uma ilustração identificada como ausência de foto.
 - O detalhe do lugar dá espaço ao título, à imagem e às informações organizadas em duas colunas no desktop.
-- O roteiro usa uma faixa de identificação da viagem, navegação pelos dias, agenda e mapa de apoio. Em celular, a agenda aparece antes do mapa.
+- As telas da viagem compartilham uma capa coral com duas abas, **Roteiro** e **Explorar atrações**. O roteiro traz a navegação pelos dias, a agenda e o mapa, que alterna entre as rotas e a visão da cidade. Em celular, a agenda aparece antes do mapa. Um dia vazio recomenda um único caminho e mostra as alternativas ao lado.
+- Explorar mostra os cards à esquerda e o carrinho sempre visível à direita. Em celular, o carrinho vira uma barra no rodapé que se abre sobre a lista. O roteiro é gerado a partir do carrinho.
 - O perfil tem capa coral, iniciais e informações pessoais. A edição usa formulário e painel de apoio. Conteúdo indisponível permanece identificado como tal.
 - Recuperação de senha e página não encontrada usam uma composição central com orientação para voltar.
 

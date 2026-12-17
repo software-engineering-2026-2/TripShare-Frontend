@@ -6,9 +6,9 @@ import type {
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 
 const messages: Record<DayWarningCode, string> = {
-  OVERLAP: 'Horários de atividades sobrepostos.',
-  OUTSIDE_DAY_WINDOW: 'Atividade fora do horário de saída e retorno.',
-  CONSTRAINT_VIOLATED: 'Atividade fora do horário definido pela restrição.',
+  OVERLAP: 'Horários de visitas sobrepostos.',
+  OUTSIDE_DAY_WINDOW: 'Visita fora do horário de saída e retorno.',
+  CONSTRAINT_VIOLATED: 'Visita fora do horário definido para ela.',
   ESTIMATE_PENDING: 'Estimativa de deslocamento indisponível.',
 };
 
@@ -28,7 +28,7 @@ export default function DayWarnings({
         return (
           <li key={`${dayId}-${code}-${index}`}>
             {day && `${formatTripPeriod(day.date, day.date)} · `}
-            {messages[code]} Posições{' '}
+            {messages[code]} {positions.length === 1 ? 'Visita' : 'Visitas'}{' '}
             {positions.map((position) => position + 1).join(', ')}.
           </li>
         );

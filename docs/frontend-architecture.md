@@ -28,7 +28,7 @@ Crie `pages/<tela>/index.tsx` e registre a URL em `routes/paths.ts` e no grupo a
 
 O cliente usa `/api` por padrão e aceita `VITE_API_URL` como substituição. Vite e Nginx encaminham o prefixo local para o Spring. O transporte centraliza JSON, query, cancelamento e respostas sem corpo. `ApiError` mantém o status e o corpo de erros HTTP. `ApiTransportError` identifica falhas de conexão, timeout e respostas inválidas. Consultas repetem falhas transitórias até três vezes. Mutações precisam de uma nova ação explícita para tentar de novo.
 
-Em modo real, a lista e o detalhe consultam as viagens do usuário. O detalhe concentra Explorar, carrinho, paradas e roteiro diário, e as mutações invalidam as consultas afetadas. O modo `VITE_USE_MOCKS=true` usa os dados de demonstração para viagens e lugares.
+Em modo real, a lista e o detalhe consultam as viagens do usuário. O detalhe (`/minhas-viagens/:tripId`) mostra o roteiro, com o dia e o modo de visualização na URL (`?dia=2&modo=lista`). Explorar e carrinho ficam em `/minhas-viagens/:tripId/explorar`. As duas telas usam `TripLayout`, que carrega a viagem, o cabeçalho e a edição dos dados e das paradas. As mutações invalidam as consultas afetadas. O modo `VITE_USE_MOCKS=true` usa os dados de demonstração para viagens e lugares.
 
 ## Sistema visual
 

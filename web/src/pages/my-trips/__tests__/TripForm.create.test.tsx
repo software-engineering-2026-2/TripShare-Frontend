@@ -9,7 +9,6 @@ afterEach(cleanup);
 function renderForm(overrides: Partial<Parameters<typeof TripForm>[0]> = {}) {
   const props = {
     onSubmit: vi.fn().mockResolvedValue(undefined),
-    onCancel: vi.fn(),
     ...overrides,
   };
   render(<TripForm {...props} />);
@@ -39,7 +38,7 @@ describe('TripForm em modo de criação', () => {
       'aria-invalid',
       'true',
     );
-    expect(screen.getByLabelText('Origem (opcional)')).toHaveAttribute(
+    expect(screen.getByLabelText('Origem')).toHaveAttribute(
       'aria-invalid',
       'false',
     );
@@ -91,7 +90,7 @@ describe('TripForm em modo de criação', () => {
     const { user, props } = renderForm();
 
     await fillForm(user);
-    await user.type(screen.getByLabelText('Origem (opcional)'), ' Recife ');
+    await user.type(screen.getByLabelText('Origem'), ' Recife ');
     await submit(user);
 
     expect(props.onSubmit).toHaveBeenCalledWith(
@@ -114,7 +113,7 @@ describe('TripForm em modo de criação', () => {
     expect(props.onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('desabilita os botões enquanto cria a viagem', async () => {
+  it('desabilita o envio enquanto cria a viagem', async () => {
     let finish: () => void = () => {};
     const { user, props } = renderForm({
       onSubmit: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))),
@@ -124,7 +123,6 @@ describe('TripForm em modo de criação', () => {
     await submit(user);
 
     expect(screen.getByRole('button', { name: 'Criando...' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Criando...' }));
     expect(props.onSubmit).toHaveBeenCalledTimes(1);
@@ -133,13 +131,5 @@ describe('TripForm em modo de criação', () => {
     expect(
       await screen.findByRole('button', { name: 'Criar viagem' }),
     ).toBeEnabled();
-  });
-
-  it('chama onCancel ao cancelar', async () => {
-    const { user, props } = renderForm();
-
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-
-    expect(props.onCancel).toHaveBeenCalledTimes(1);
   });
 });

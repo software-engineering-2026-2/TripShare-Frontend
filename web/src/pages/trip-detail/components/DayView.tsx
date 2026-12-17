@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { formatDuration } from '../../../resources/api/trips/itinerary';
 import {
   ErrorState,
@@ -9,17 +10,19 @@ import type {
   TripDay,
 } from '../../../resources/api/days/contract';
 import { useTripCart } from '../../../resources/api/trip-discovery/queries';
+import { routes } from '../../../routes/paths';
 import DayMap from './DayMap';
 import { hasMapLocation } from './dayMapProjection';
 import DayTimeline from './DayTimeline';
 import { suggestRoute, type RouteSuggestion } from './routeOptimizer';
 import { prefersReducedMotion } from './showItinerary';
+import { NoteButton } from './VisitNoteDialog';
 import '../day-view.css';
 
 const modes = [
-  { key: 'split', label: 'Lista e mapa' },
-  { key: 'planning', label: 'Só lista' },
-  { key: 'map', label: 'Só mapa' },
+  { key: 'split', label: 'Lista e mapa', param: '' },
+  { key: 'planning', label: 'Só lista', param: 'lista' },
+  { key: 'map', label: 'Só mapa', param: 'mapa' },
 ] as const;
 
 type Mode = (typeof modes)[number]['key'];
@@ -28,25 +31,45 @@ export default function DayView({
   day,
   tripId,
   onApplyOrder,
+  onEditNote,
 }: {
   day: TripDay;
   tripId: string;
   /** Abre a edição do dia com as atividades na ordem sugerida. */
   onApplyOrder?: (activities: ScheduledActivity[]) => void;
+  /** Abre a observação da visita selecionada. */
+  onEditNote?: (activity: ScheduledActivity) => void;
 }) {
-  const [mode, setMode] = useState<Mode>('split');
+  const [params, setParams] = useSearchParams();
+  const mode: Mode =
+    modes.find(({ param }) => param === params.get('modo'))?.key ?? 'split';
   const [selectedId, setSelectedId] = useState<string>();
   const [showSuggestion, setShowSuggestion] = useState(false);
   const mapSlot = useRef<HTMLDivElement>(null);
-  const selected = day.activities.find(
-    (activity) => activity.id === selectedId && hasMapLocation(activity),
-  );
+  const selected = day.activities.find(({ id }) => id === selectedId);
+  const selectedOnMap =
+    selected && hasMapLocation(selected) ? selected : undefined;
   const hasPoints = day.activities.some(hasMapLocation);
   const suggestion = suggestRoute(day.activities);
   const showMap = mode !== 'planning';
 
+  /** O modo fica na URL: continua o mesmo ao trocar de dia ou recarregar. */
+  function setMode(next: Mode) {
+    const updated = new URLSearchParams(params);
+    const param = modes.find(({ key }) => key === next)?.param;
+    if (param) updated.set('modo', param);
+    else updated.delete('modo');
+    setParams(updated, { replace: true, preventScrollReset: true });
+  }
+
   /** Card clicado: mostra a visita no mapa, abrindo-o se preciso. */
   function selectFromList(activityId: string) {
+    const activity = day.activities.find(({ id }) => id === activityId);
+    // Sem localização não há ponto no mapa: os detalhes abrem no próprio card.
+    if (!activity || !hasMapLocation(activity)) {
+      setSelectedId(activityId === selectedId ? undefined : activityId);
+      return;
+    }
     setSelectedId(activityId);
     if (mode === 'planning') setMode('split');
     requestAnimationFrame(() => {
@@ -80,9 +103,16 @@ export default function DayView({
             </button>
           ))}
         </div>
-        {hasPoints && mode !== 'map' && (
+        {mode !== 'map' && (hasPoints || onEditNote) && (
           <p className="day-view__tip">
-            Toque em uma visita para vê-la no mapa.
+            Toque em uma visita para{' '}
+            {[
+              hasPoints && 'vê-la no mapa',
+              onEditNote && 'anotar uma observação',
+            ]
+              .filter(Boolean)
+              .join(' e ')}
+            .
           </p>
         )}
       </div>
@@ -105,6 +135,7 @@ export default function DayView({
             day={day}
             activeActivityId={selected?.id}
             onSelectActivity={selectFromList}
+            onEditNote={onEditNote}
           />
         )}
         {mode === 'planning' ? (
@@ -112,8 +143,10 @@ export default function DayView({
         ) : (
           <div className="day-view__map-slot" ref={mapSlot}>
             <DayMap
+              tripId={tripId}
               activities={day.activities}
-              selected={selected}
+              selected={selectedOnMap}
+              onEditNote={onEditNote}
               onSelect={setSelectedId}
               onClear={() => setSelectedId(undefined)}
               fallback={mode === 'map' ? <DayTimeline day={day} /> : undefined}
@@ -125,12 +158,33 @@ export default function DayView({
           hasPoints &&
           day.activities.some((activity) => !hasMapLocation(activity)) && (
             <details className="day-view__unlocated">
-              <summary>Atividades sem localização</summary>
+              <summary>Visitas sem localização</summary>
               <ul>
                 {day.activities.map((activity, index) =>
                   hasMapLocation(activity) ? null : (
                     <li key={activity.id}>
-                      {index + 1}. {activity.name}
+                      {onEditNote ? (
+                        <button
+                          className="day-view__unlocated-visit"
+                          type="button"
+                          aria-pressed={selected?.id === activity.id}
+                          onClick={() => selectFromList(activity.id)}
+                        >
+                          {index + 1}. {activity.name}
+                        </button>
+                      ) : (
+                        `${index + 1}. ${activity.name}`
+                      )}
+                      {selected?.id === activity.id && onEditNote && (
+                        <>
+                          {activity.description && (
+                            <p className="day-itinerary__note">
+                              {activity.description}
+                            </p>
+                          )}
+                          <NoteButton activity={activity} onEdit={onEditNote} />
+                        </>
+                      )}
                     </li>
                   ),
                 )}
@@ -155,14 +209,12 @@ function UnallocatedItems({
   const items = [...dayItems, ...(query.data?.global ?? [])];
 
   return (
-    <section className="day-view__unallocated" aria-label="Itens não alocados">
-      <h4>Ainda fora do roteiro</h4>
-      {query.isPending && (
-        <LoadingState>Carregando itens não alocados…</LoadingState>
-      )}
+    <section className="day-view__unallocated" aria-label="No carrinho">
+      <h4>No carrinho, fora do roteiro</h4>
+      {query.isPending && <LoadingState>Carregando o carrinho…</LoadingState>}
       {query.isError && (
         <ErrorState onRetry={() => void query.refetch()}>
-          Não foi possível carregar os itens não alocados.
+          Não foi possível carregar o carrinho.
         </ErrorState>
       )}
       {query.data &&
@@ -173,11 +225,14 @@ function UnallocatedItems({
             ))}
           </ul>
         ) : (
-          <p>Nenhum item para planejar neste dia.</p>
+          <p>Tudo o que você escolheu já está no roteiro.</p>
         ))}
-      <a className="form-button button-secondary" href="#trip-cart">
+      <Link
+        className="form-button button-secondary"
+        to={routes.tripPlaces(tripId)}
+      >
         Abrir carrinho
-      </a>
+      </Link>
     </section>
   );
 }

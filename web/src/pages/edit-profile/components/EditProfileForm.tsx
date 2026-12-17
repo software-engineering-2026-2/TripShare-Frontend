@@ -271,7 +271,7 @@ export default function EditProfileForm({
       />
       <ProfileField
         field="bio"
-        label="Biografia (opcional)"
+        label="Biografia"
         placeholder="Conte um pouco sobre você"
         autoComplete="off"
         multiline
@@ -282,7 +282,7 @@ export default function EditProfileForm({
       />
       <ProfileField
         field="hometown"
-        label="Cidade de origem (opcional)"
+        label="Cidade de origem"
         placeholder="Ex.: Campina Grande, PB"
         autoComplete="off"
 

@@ -24,11 +24,15 @@
   --color-surface-accent: #ffede8;
   --color-text: #2c2932;
   --color-text-muted: #69646e;
+  /* Observações do usuário: coral escurecido, entre o texto e os links. */
+  --color-note: #8a4a44;
   --color-text-placeholder: #79717c;
   --color-on-primary: #302026;
   --color-border: #e4e1e5;
   --color-border-hover: #c8c1c9;
   --color-border-strong: #b6aeb8;
+  /* Contorno de campos e filtros: contraste de 3:1 com o fundo. */
+  --color-border-control: #8f8792;
   --color-danger: #ab2929;
   --color-danger-border: #c74242;
   --color-danger-bg: #fff1ee;
@@ -124,17 +128,45 @@ select {
 .skip-link:focus {
   top: 1rem;
 }
+/* Ação em texto com ícone, alinhados na mesma linha. */
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.icon {
+  flex: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .form-control {
   width: 100%;
   min-height: 50px;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   transition:
     border-color 150ms,
     box-shadow 150ms;
+}
+/* Mesma altura e seta em todos os navegadores (o Safari ignora o padding). */
+select.form-control {
+  appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%232c2932' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem;
 }
 .form-control::placeholder {
   color: var(--color-text-placeholder);
@@ -552,6 +584,49 @@ select {
   color: var(--color-text);
   padding: clamp(1.25rem, 4vw, 2rem);
   box-shadow: 0 24px 80px #2c293233;
+}
+.modal--wide {
+  width: min(calc(100% - 2rem), 46rem);
+}
+/* Fica no canto mesmo quando o conteúdo da janela rola. */
+.modal__close {
+  position: sticky;
+  z-index: 3;
+  top: -0.6rem;
+  float: right;
+  width: 44px;
+  height: 44px;
+  margin: -0.6rem -0.6rem 0 0.75rem;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  border: 0;
+  border-radius: 50%;
+  font-size: 1.6rem;
+  line-height: 1;
+  transition: background-color 160ms;
+}
+.modal__close:hover:not(:disabled) {
+  background: var(--color-surface-accent);
+}
+.modal__close:focus-visible {
+  outline-offset: 2px;
+}
+.modal__close:disabled {
+  opacity: 0.5;
+}
+/* Última linha da janela: ações em toda a largura, a principal por último. */
+.modal__actions {
+  clear: both;
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.modal > .modal__actions {
+  margin-top: 1.5rem;
+}
+.modal__actions .form-button {
+  width: 100%;
 }
 .modal[open] {
   animation: dialog-arrive 220ms var(--ease-out);

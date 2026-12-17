@@ -22,6 +22,8 @@ import {
 
 interface PlaceDetailsLocationState {
   savedActivity?: SavedActivity;
+  /** Tela de origem dentro do app, como o dia aberto no roteiro. */
+  backTo?: string;
 }
 
 export default function PlaceDetailsPage() {
@@ -30,16 +32,19 @@ export default function PlaceDetailsPage() {
   const [search] = useSearchParams();
   const tripId = search.get('tripId');
   const page = readPage(search.get('page'));
-  const { savedActivity } =
+  const { savedActivity, backTo } =
     (location.state as PlaceDetailsLocationState | null) ?? {};
 
   const canLoad = USE_MOCKS ? Boolean(placeId) : isUuid(placeId);
   const query = usePlace(placeId, canLoad);
   const isRemoved = isPlaceRemovedError(query.error);
   const back =
-    tripId && (USE_MOCKS || isUuid(tripId))
-      ? routes.tripPlaces(tripId, page)
-      : routes.trips;
+    backTo ??
+    (!tripId || !(USE_MOCKS || isUuid(tripId))
+      ? routes.trips
+      : USE_MOCKS
+        ? routes.tripPlaces(tripId, page)
+        : routes.trip(tripId));
 
   return (
     <ContentPage className="place-details-page" wide>

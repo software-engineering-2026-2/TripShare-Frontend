@@ -31,6 +31,13 @@ import {
   surprisePaces,
   surprisePeriods,
 } from './surpriseItinerary';
+import {
+  daysForDestination,
+  explorableStops,
+  formatStopPeriod,
+  stopsOn,
+} from './tripStops';
+import '../schedule.css';
 
 const TRIP_DESTINATION = 'trip';
 const NEW_DESTINATION = 'new';
@@ -39,14 +46,20 @@ interface Props {
   tripId: string;
   tripDestination: Destination | null;
   days: TripDaySummary[];
+  /** Dias já marcados ao abrir; sem eles, a viagem inteira. */
+  initialDayIds?: string[];
+  /** Parada sugerida como destino ao abrir. */
+  initialStopId?: string;
   onClose: () => void;
-  onViewResult?: () => void;
+  onViewResult?: (firstDayId?: string) => void;
 }
 
 export default function SurpriseItineraryDialog({
   tripId,
   tripDestination,
   days,
+  initialDayIds,
+  initialStopId,
   onClose,
   onViewResult,
 }: Props) {
@@ -54,13 +67,13 @@ export default function SurpriseItineraryDialog({
   const client = useQueryClient();
   const refresh = useRefreshTripDiscovery(tripId);
   const stops = useTripItineraries(tripId);
-  const stopsWithDestination =
-    stops.data?.content.filter(({ destinationId }) => destinationId) ?? [];
-  const [choice, setChoice] = useState('');
+  const stopsWithDestination = explorableStops(stops.data?.content ?? []);
+  const [choice, setChoice] = useState(initialStopId ?? '');
   const [newDestination, setNewDestination] = useState<Destination | null>(
     null,
   );
-  const [dayIds, setDayIds] = useState(() => days.map(({ id }) => id));
+  /** Dias marcados à mão; sem isso, valem os dias do destino escolhido. */
+  const [pickedDayIds, setPickedDayIds] = useState<string[]>();
   const [perDay, setPerDay] = useState<number>(6);
   const [validationError, setValidationError] = useState('');
   const destinationPending =
@@ -69,8 +82,28 @@ export default function SurpriseItineraryDialog({
   const defaultChoice = tripDestination
     ? TRIP_DESTINATION
     : (stopsWithDestination[0]?.id ?? NEW_DESTINATION);
-  const destination = choice || defaultChoice;
-  const selectedDays = days.filter(({ id }) => dayIds.includes(id));
+  const isKnownChoice =
+    choice === TRIP_DESTINATION ||
+    choice === NEW_DESTINATION ||
+    stops.isLoading ||
+    stopsWithDestination.some(({ id }) => id === choice);
+  const destination = (isKnownChoice && choice) || defaultChoice;
+  const stop = stopsWithDestination.find(({ id }) => id === destination);
+  const suggestedDays =
+    destination === NEW_DESTINATION
+      ? days
+      : daysForDestination(days, stopsWithDestination, stop?.id);
+  // Fora do período da parada não há o que visitar nela.
+  const availableDays = stop ? suggestedDays : days;
+  const requestedDays = availableDays.filter(({ id }) =>
+    initialDayIds?.includes(id),
+  );
+  const dayIds =
+    pickedDayIds ??
+    (requestedDays.length > 0 ? requestedDays : suggestedDays).map(
+      ({ id }) => id,
+    );
+  const selectedDays = availableDays.filter(({ id }) => dayIds.includes(id));
   const busyDays = selectedDays.filter(({ activityCount }) => activityCount);
   const dayLabel = (id: string) =>
     formatDayLabel(days[0].date, days.findIndex((day) => day.id === id) + 1);
@@ -103,7 +136,7 @@ export default function SurpriseItineraryDialog({
   const pending = surprise.isPending || destinationPending;
 
   function toggleDay(id: string) {
-    setDayIds(
+    setPickedDayIds(
       dayIds.includes(id)
         ? dayIds.filter((dayId) => dayId !== id)
         : [...dayIds, id],
@@ -154,14 +187,20 @@ export default function SurpriseItineraryDialog({
             </p>
           )}
           <GenerationResult result={surprise.data.itinerary} />
-          <button
-            type="button"
-            className="form-button button-primary"
-            onClick={onViewResult ?? onClose}
-            data-initial-focus
-          >
-            Ver roteiro
-          </button>
+          <div className="modal__actions">
+            <button
+              type="button"
+              className="form-button button-primary"
+              onClick={() =>
+                onViewResult
+                  ? onViewResult(surprise.data.itinerary.days[0]?.id)
+                  : onClose()
+              }
+              data-initial-focus
+            >
+              Ver roteiro
+            </button>
+          </div>
         </>
       ) : (
         <form className="trip-schedule__form" onSubmit={submit}>
@@ -178,6 +217,7 @@ export default function SurpriseItineraryDialog({
                 value={destination}
                 onChange={(event) => {
                   setChoice(event.target.value);
+                  setPickedDayIds(undefined);
                   setValidationError('');
                 }}
                 data-initial-focus
@@ -187,9 +227,9 @@ export default function SurpriseItineraryDialog({
                     {tripDestination.name} (destino da viagem)
                   </option>
                 )}
-                {stopsWithDestination.map((stop) => (
-                  <option key={stop.id} value={stop.id}>
-                    {stop.name} (parada)
+                {stopsWithDestination.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} (parada, {formatStopPeriod(item)})
                   </option>
                 ))}
                 <option value={NEW_DESTINATION}>Outro destino…</option>
@@ -214,7 +254,7 @@ export default function SurpriseItineraryDialog({
             <fieldset className="surprise__group">
               <legend>Dias do roteiro</legend>
               <div className="surprise__options">
-                {days.map(({ id, activityCount }) => (
+                {availableDays.map(({ id, date, activityCount }) => (
                   <label className="surprise__option" key={id}>
                     <input
                       type="checkbox"
@@ -223,11 +263,17 @@ export default function SurpriseItineraryDialog({
                     />
                     <span>
                       {dayLabel(id)}
+                      {!stop &&
+                        stopsOn(stopsWithDestination, date)
+                          .slice(0, 1)
+                          .map(({ name }) => (
+                            <small key={name}> · {name}</small>
+                          ))}
                       {activityCount > 0 && (
                         <small>
                           {' '}
                           · {activityCount}{' '}
-                          {activityCount === 1 ? 'atividade' : 'atividades'}
+                          {activityCount === 1 ? 'visita' : 'visitas'}
                         </small>
                       )}
                     </span>
@@ -259,10 +305,8 @@ export default function SurpriseItineraryDialog({
           {busyDays.length > 0 && (
             <p className="surprise__hint" role="status">
               {busyDays.map(({ id }) => dayLabel(id)).join(', ')}{' '}
-              {busyDays.length === 1
-                ? 'já tem atividades'
-                : 'já têm atividades'}
-              : elas serão mantidas e reorganizadas junto com as novas atrações.
+              {busyDays.length === 1 ? 'já tem visitas' : 'já têm visitas'}:
+              elas serão mantidas e reorganizadas junto com as novas atrações.
             </p>
           )}
           <p className="surprise__hint">
@@ -274,15 +318,7 @@ export default function SurpriseItineraryDialog({
             <ErrorState>{surpriseErrorMessage(surprise.error)}</ErrorState>
           )}
 
-          <div className="trip-schedule__actions">
-            <button
-              type="button"
-              className="form-button button-secondary"
-              disabled={pending}
-              onClick={onClose}
-            >
-              Cancelar
-            </button>
+          <div className="modal__actions">
             <ActionButton
               type="submit"
               className="form-button button-primary"
@@ -303,7 +339,7 @@ function surpriseErrorMessage(error: unknown) {
   if (error instanceof SurpriseError) return error.message;
   const message = getApiMessage(error);
   if (message === 'No searchable destination for this trip')
-    return 'Esta viagem ainda não tem destino. Escolha "Outro destino…".';
+    return 'Esta viagem ainda não tem destino. Escolha “Outro destino…”.';
   if (message === 'Select an itinerary to explore')
     return 'Escolha uma das paradas como destino.';
   if (error instanceof ApiError) {

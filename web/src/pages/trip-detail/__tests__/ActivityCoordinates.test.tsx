@@ -85,6 +85,9 @@ describe('coordenadas das atividades', () => {
     const user = userEvent.setup();
     renderEditor();
 
+    await user.click(
+      screen.getByRole('button', { name: 'Editar Times Square' }),
+    );
     const catalog = within(screen.getByRole('group', { name: 'Times Square' }));
     expect(catalog.queryByLabelText(/Latitude/)).not.toBeInTheDocument();
     expect(catalog.queryByLabelText(/Longitude/)).not.toBeInTheDocument();
@@ -95,14 +98,21 @@ describe('coordenadas das atividades', () => {
       ),
     ).toBeVisible();
 
+    await user.click(
+      screen.getByRole('button', { name: 'Editar Casa da minha vó' }),
+    );
     const own = within(screen.getByRole('group', { name: 'Casa da minha vó' }));
     expect(own.getByLabelText(/Latitude/)).toHaveValue(-7.23);
     expect(own.getByLabelText(/Longitude/)).toHaveValue(-35.88);
 
     await user.click(
-      screen.getByRole('button', { name: 'Adicionar atividade manual' }),
+      screen.getByRole('button', { name: /Nova visita manual/ }),
     );
-    expect(screen.getAllByLabelText(/Latitude/)).toHaveLength(2);
+    expect(
+      within(
+        screen.getByRole('group', { name: 'Nova visita 3' }),
+      ).getByLabelText(/Latitude/),
+    ).toBeVisible();
   });
 
   it('nunca envia coordenadas de um lugar do catálogo', () => {

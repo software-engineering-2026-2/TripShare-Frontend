@@ -28,6 +28,7 @@ import {
 import { tripDiscoveryKeys } from '../../../resources/api/trip-discovery/queries';
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 import { ApiError, getApiMessage } from '../../../resources/client/http';
+import '../schedule.css';
 
 interface TripPeriod {
   startDate?: string;
@@ -46,22 +47,17 @@ export default function TripItineraries({
 }: TripItinerariesProps) {
   const [page, setPage] = useState(0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [notice, setNotice] = useState('');
   const query = useTripItineraries(tripId, page);
 
   return (
-    <section
-      className="trip-detail__panel trip-schedule__section"
-      aria-labelledby="trip-itineraries-title"
-    >
+    <section className="trip-stops" aria-labelledby="trip-itineraries-title">
       <header className="trip-schedule__header">
         <div>
-          <p className="planning-step-label">Opcional</p>
-          <h2 className="trip-detail__panel-title" id="trip-itineraries-title">
-            Paradas da viagem
-          </h2>
-          <p className="trip-detail__panel-subtitle">
-            Vai passar por mais de um destino? Cadastre paradas para filtrar as
-            atrações de cada lugar na etapa 1.
+          <h3 id="trip-itineraries-title">Paradas da viagem</h3>
+          <p>
+            Vai passar por mais de um destino? Cadastre paradas para explorar as
+            atrações de cada lugar.
           </p>
         </div>
         <button
@@ -72,6 +68,9 @@ export default function TripItineraries({
           Adicionar parada
         </button>
       </header>
+      <p className="trip-stops__notice" role="status">
+        {notice}
+      </p>
       {query.isPending && <LoadingState>Carregando paradas…</LoadingState>}
       {query.isError && (
         <ErrorState onRetry={() => void query.refetch()}>
@@ -87,7 +86,7 @@ export default function TripItineraries({
               {query.data.content.map((stop) => (
                 <li className="trip-schedule__stop" key={stop.id}>
                   <div>
-                    <h3>{stop.name}</h3>
+                    <h4>{stop.name}</h4>
                     <p>{formatTripPeriod(stop.startDate, stop.endDate)}</p>
                     {stop.description && <p>{stop.description}</p>}
                   </div>
@@ -145,7 +144,12 @@ export default function TripItineraries({
           dialog={dialog}
           {...period}
           onClose={() => setDialog(null)}
+          onSaved={(message) => {
+            setNotice(message);
+            setDialog(null);
+          }}
           onDeleted={() => {
+            setNotice('Parada excluída.');
             if (query.data?.content.length === 1 && page > 0) setPage(page - 1);
             setDialog(null);
           }}
@@ -159,11 +163,13 @@ function ItineraryDialog({
   tripId,
   dialog,
   onClose,
+  onSaved,
   onDeleted,
   ...period
 }: TripItinerariesProps & {
   dialog: Dialog;
   onClose: () => void;
+  onSaved: (message: string) => void;
   onDeleted: () => void;
 }) {
   const { uid } = useSession();
@@ -197,9 +203,11 @@ function ItineraryDialog({
         return updateTripItinerary(tripId, dialog.id, values);
       return createTripItinerary(tripId, values);
     },
-    onSuccess: async () => {
+    onSuccess: async (stop) => {
       await refreshStops();
-      onClose();
+      onSaved(
+        `${stop.name} ${dialog.type === 'edit' ? 'foi atualizada' : 'entrou na viagem'}.`,
+      );
     },
   });
   const pending = save.isPending || deletion.isPending || destinationPending;
@@ -238,14 +246,13 @@ function ItineraryDialog({
         <ItineraryForm
           itinerary={query.data}
           {...period}
-          onClose={onClose}
           onSave={(values) => save.mutate(values)}
           isSaving={save.isPending}
           destinationPending={destinationPending}
           error={save.error}
         />
       ) : (
-        <div className="trip-schedule__actions">
+        <div className="modal__actions">
           <button
             className="form-button button-secondary"
             type="button"
@@ -279,14 +286,12 @@ function ItineraryForm({
   isSaving,
   destinationPending,
   error,
-  onClose,
   onSave,
 }: TripPeriod & {
   itinerary?: TripItinerary;
   isSaving: boolean;
   destinationPending: boolean;
   error: unknown;
-  onClose: () => void;
   onSave: (input: Parameters<typeof createTripItinerary>[1]) => void;
 }) {
   const [name, setName] = useState(itinerary?.name ?? '');
@@ -336,7 +341,7 @@ function ItineraryForm({
         />
       </label>
       <label>
-        Descrição <span>(opcional)</span>
+        Descrição
         <textarea
           className="form-control"
           value={description}
@@ -380,20 +385,20 @@ function ItineraryForm({
       )}
       <DestinationPicker
         value={destination}
-        onChange={setDestination}
+        onChange={(value) => {
+          setDestination(value);
+          if (value && !name.trim()) setName(value.name);
+        }}
         disabled={isSaving}
+        hint={
+          itinerary?.destinationId
+            ? undefined
+            : 'É o destino que libera as atrações desta parada no Explorar.'
+        }
       />
       {validationError && <ErrorState>{validationError}</ErrorState>}
       {Boolean(error) && <ErrorState>{saveError}</ErrorState>}
-      <div className="trip-schedule__actions">
-        <button
-          className="form-button button-secondary"
-          type="button"
-          onClick={onClose}
-          disabled={isSaving || destinationPending}
-        >
-          Cancelar
-        </button>
+      <div className="modal__actions">
         <ActionButton
           className="form-button button-primary"
           type="submit"

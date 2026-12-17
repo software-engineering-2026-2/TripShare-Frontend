@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import type { ScheduledActivity } from '../../../resources/api/days/contract';
 import {
   formatDuration,
@@ -7,6 +8,9 @@ import {
   toMinutes,
   type TimeOfDay,
 } from '../../../resources/api/trips/itinerary';
+import Icon from '../../../components/icon/Icon';
+import { routes } from '../../../routes/paths';
+import { NoteButton } from './VisitNoteDialog';
 import {
   fitDayMap,
   hasMapLocation,
@@ -60,17 +64,21 @@ function curve(from: Point, to: Point) {
 }
 
 export default function DayMap({
+  tripId,
   activities,
   selected,
   onSelect,
   onClear,
+  onEditNote,
   fallback,
   optimized,
 }: {
+  tripId: string;
   activities: ScheduledActivity[];
   selected?: ScheduledActivity;
   onSelect: (activityId: string) => void;
   onClear?: () => void;
+  onEditNote?: (activity: ScheduledActivity) => void;
   fallback?: ReactNode;
   /** Ordem sugerida, desenhada como percurso tracejado sobre o grafo. */
   optimized?: ScheduledActivity[];
@@ -79,6 +87,8 @@ export default function DayMap({
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [tileError, setTileError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** Zoom afastado: só os pontos na cidade, sem as rotas (RF-17). */
+  const [overview, setOverview] = useState(false);
   const legs = buildRouteLegs(activities);
 
   const visits = activities.flatMap((activity, index) =>
@@ -103,11 +113,11 @@ export default function DayMap({
     );
   }
 
-  const { tiles, positions } = fitDayMap(visits, true);
+  const { tiles, positions } = fitDayMap(visits, !overview);
   const positionOf = new Map(
     visits.map((visit, index) => [visit.id, positions[index]]),
   );
-  const edges = visits.flatMap((visit, index) => {
+  const routeEdges = visits.flatMap((visit, index) => {
     const previous = visits[index - 1];
     if (!previous || !visit.leg || visit.number !== previous.number + 1)
       return [];
@@ -125,6 +135,7 @@ export default function DayMap({
       },
     ];
   });
+  const edges = overview ? [] : routeEdges;
   const totals = sumLegs(legs);
   const shifts = [...new Set(visits.map(({ shift }) => shift))];
   const optimizedPath = optimized
@@ -136,143 +147,171 @@ export default function DayMap({
 
   return (
     <section className="day-view__map" aria-label="Mapa do dia">
-      <div
-        className={`day-view__map-canvas${selectedVisit ? ' has-selection' : ''}`}
-      >
-        {tiles.map((tile) => (
-          <img
-            key={`${tile.key}-${attempt}`}
-            alt=""
-            src={tile.url}
-            width={tile.size}
-            height={tile.size}
-            referrerPolicy="strict-origin-when-cross-origin"
-            style={{
-              left: `${(tile.x / MAP_WIDTH) * 100}%`,
-              top: `${(tile.y / MAP_HEIGHT) * 100}%`,
-              width: `${(tile.size / MAP_WIDTH) * 100}%`,
-              height: `${(tile.size / MAP_HEIGHT) * 100}%`,
-            }}
-            onError={() => setTileError(true)}
-          />
-        ))}
-        <svg
-          className="day-graph"
-          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-          aria-hidden="true"
+      <div className="day-view__map-frame">
+        <div
+          className={`day-view__map-canvas${selectedVisit ? ' has-selection' : ''}`}
         >
-          <defs>
-            {edges.map((edge, index) => (
-              <linearGradient
-                key={edge.key}
-                id={`${id}-edge-${index}`}
-                gradientUnits="userSpaceOnUse"
-                x1={edge.from.x}
-                y1={edge.from.y}
-                x2={edge.to.x}
-                y2={edge.to.y}
-              >
-                <stop
-                  className={`day-graph__stop time-of-day--${edge.fromShift}`}
-                  offset="0"
-                />
-                <stop
-                  className={`day-graph__stop time-of-day--${edge.toShift}`}
-                  offset="1"
-                />
-              </linearGradient>
-            ))}
-          </defs>
-          {edges.map((edge, index) => {
-            const path = curve(edge.from, edge.to);
-            const arrow = path.at(0.64);
-            const label = path.at(0.42);
-            const linked =
-              selectedVisit &&
-              (edge.fromId === selectedVisit.id ||
-                edge.toId === selectedVisit.id);
-            return (
-              <g
-                className={`day-graph__edge${linked ? ' is-linked' : ''}`}
-                key={edge.key}
-                data-edge={edge.label}
-              >
-                <path className="day-graph__casing" d={path.d} />
-                <path
-                  className={`day-graph__line day-graph__line--${edge.leg.mode}`}
-                  stroke={`url(#${id}-edge-${index})`}
-                  d={path.d}
-                />
-                {path.length >= MIN_LABELED_EDGE && (
-                  <>
-                    <path
-                      className={`day-graph__arrow time-of-day--${edge.toShift}`}
-                      d="M -7 -6 L 7 0 L -7 6 Z"
-                      transform={`translate(${arrow.x} ${arrow.y}) rotate(${path.angleAt(0.64)})`}
-                    />
-                    <g
-                      className="day-graph__label"
-                      transform={`translate(${label.x} ${label.y})`}
-                    >
-                      <rect x="-25" y="-11" width="50" height="22" rx="11" />
-                      <text textAnchor="middle" dominantBaseline="central">
-                        {formatDuration(edge.leg.minutes)}
-                      </text>
-                    </g>
-                  </>
-                )}
-              </g>
-            );
-          })}
-          {optimizedPath && optimizedPath.length > 1 && (
-            <polyline
-              className="day-graph__optimized"
-              points={optimizedPath.map(({ x, y }) => `${x},${y}`).join(' ')}
+          {tiles.map((tile) => (
+            <img
+              key={`${tile.key}-${attempt}`}
+              alt=""
+              src={tile.url}
+              width={tile.size}
+              height={tile.size}
+              referrerPolicy="strict-origin-when-cross-origin"
+              style={{
+                left: `${(tile.x / MAP_WIDTH) * 100}%`,
+                top: `${(tile.y / MAP_HEIGHT) * 100}%`,
+                width: `${(tile.size / MAP_WIDTH) * 100}%`,
+                height: `${(tile.size / MAP_HEIGHT) * 100}%`,
+              }}
+              onError={() => setTileError(true)}
             />
-          )}
-        </svg>
-        {visits.map((visit, index) => (
-          <button
-            key={visit.id}
-            className={`day-view__map-pin time-of-day--${visit.shift}`}
-            type="button"
-            aria-label={`${visit.number}. ${visit.name} · ${TIME_OF_DAY[visit.shift].label}`}
-            aria-pressed={visit.id === selected?.id}
-            style={{
-              left: `${(positions[index].x / MAP_WIDTH) * 100}%`,
-              top: `${(positions[index].y / MAP_HEIGHT) * 100}%`,
-            }}
-            onClick={() => onSelect(visit.id)}
+          ))}
+          <svg
+            className="day-graph"
+            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+            aria-hidden="true"
           >
-            <span aria-hidden="true">{visit.number}</span>
-          </button>
-        ))}
-
+            <defs>
+              {edges.map((edge, index) => (
+                <linearGradient
+                  key={edge.key}
+                  id={`${id}-edge-${index}`}
+                  gradientUnits="userSpaceOnUse"
+                  x1={edge.from.x}
+                  y1={edge.from.y}
+                  x2={edge.to.x}
+                  y2={edge.to.y}
+                >
+                  <stop
+                    className={`day-graph__stop time-of-day--${edge.fromShift}`}
+                    offset="0"
+                  />
+                  <stop
+                    className={`day-graph__stop time-of-day--${edge.toShift}`}
+                    offset="1"
+                  />
+                </linearGradient>
+              ))}
+            </defs>
+            {edges.map((edge, index) => {
+              const path = curve(edge.from, edge.to);
+              const arrow = path.at(0.64);
+              const label = path.at(0.42);
+              const linked =
+                selectedVisit &&
+                (edge.fromId === selectedVisit.id ||
+                  edge.toId === selectedVisit.id);
+              return (
+                <g
+                  className={`day-graph__edge${linked ? ' is-linked' : ''}`}
+                  key={edge.key}
+                  data-edge={edge.label}
+                >
+                  <path className="day-graph__casing" d={path.d} />
+                  <path
+                    className={`day-graph__line day-graph__line--${edge.leg.mode}`}
+                    stroke={`url(#${id}-edge-${index})`}
+                    d={path.d}
+                  />
+                  {path.length >= MIN_LABELED_EDGE && (
+                    <>
+                      <path
+                        className={`day-graph__arrow time-of-day--${edge.toShift}`}
+                        d="M -7 -6 L 7 0 L -7 6 Z"
+                        transform={`translate(${arrow.x} ${arrow.y}) rotate(${path.angleAt(0.64)})`}
+                      />
+                      <g
+                        className="day-graph__label"
+                        transform={`translate(${label.x} ${label.y})`}
+                      >
+                        <rect x="-25" y="-11" width="50" height="22" rx="11" />
+                        <text textAnchor="middle" dominantBaseline="central">
+                          {formatDuration(edge.leg.minutes)}
+                        </text>
+                      </g>
+                    </>
+                  )}
+                </g>
+              );
+            })}
+            {!overview && optimizedPath && optimizedPath.length > 1 && (
+              <polyline
+                className="day-graph__optimized"
+                points={optimizedPath.map(({ x, y }) => `${x},${y}`).join(' ')}
+              />
+            )}
+          </svg>
+          {visits.map((visit, index) => (
+            <button
+              key={visit.id}
+              className={`day-view__map-pin time-of-day--${visit.shift}`}
+              type="button"
+              aria-label={`${visit.number}. ${visit.name} · ${TIME_OF_DAY[visit.shift].label}`}
+              aria-pressed={visit.id === selected?.id}
+              style={{
+                left: `${(positions[index].x / MAP_WIDTH) * 100}%`,
+                top: `${(positions[index].y / MAP_HEIGHT) * 100}%`,
+              }}
+              onClick={() => onSelect(visit.id)}
+            >
+              <span aria-hidden="true">{visit.number}</span>
+            </button>
+          ))}
+          <a
+            className="day-view__map-attribution"
+            href="https://www.openstreetmap.org/copyright"
+          >
+            © OpenStreetMap
+          </a>
+        </div>
         {selectedVisit && selectedPosition && (
           <MapPopup
+            tripId={tripId}
             visit={selectedVisit}
             position={selectedPosition}
             onClose={onClear}
+            onEditNote={onEditNote}
           />
         )}
-
-        <MapLegend shifts={shifts} showOptimized={Boolean(optimizedPath)} />
-        <a
-          className="day-view__map-attribution"
-          href="https://www.openstreetmap.org/copyright"
+      </div>
+      <div className="day-view__map-bar">
+        <div
+          className="day-view__zoom"
+          role="group"
+          aria-label="Nível de zoom do mapa"
         >
-          © OpenStreetMap
-        </a>
+          <button
+            type="button"
+            aria-pressed={!overview}
+            onClick={() => setOverview(false)}
+          >
+            Rotas
+          </button>
+          <button
+            type="button"
+            aria-pressed={overview}
+            onClick={() => setOverview(true)}
+          >
+            Cidade
+          </button>
+        </div>
+        <MapLegend
+          shifts={shifts}
+          showRoutes={!overview}
+          showOptimized={!overview && Boolean(optimizedPath)}
+        />
       </div>
 
-      {edges.length > 0 && (
+      {routeEdges.length > 0 && (
         <details className="day-view__map-legs">
           <summary>
             Percurso estimado: {formatDistance(totals.distanceKm)} ·{' '}
             {formatDuration(totals.minutes)} de deslocamento
           </summary>
           <ol aria-label="Trechos do percurso">
-            {edges.map((edge) => (
+            {routeEdges.map((edge) => (
               <li key={edge.key}>
                 {edge.label} · {formatDuration(edge.leg.minutes)}{' '}
                 {travelModeLabel[edge.leg.mode]} ·{' '}
@@ -310,10 +349,13 @@ export default function DayMap({
 }
 
 function MapPopup({
+  tripId,
   visit,
   position,
   onClose,
+  onEditNote,
 }: {
+  tripId: string;
   visit: ScheduledActivity & {
     number: number;
     shift: TimeOfDay;
@@ -321,7 +363,9 @@ function MapPopup({
   };
   position: Point;
   onClose?: () => void;
+  onEditNote?: (activity: ScheduledActivity) => void;
 }) {
+  const { pathname, search } = useLocation();
   const below = position.y < MAP_HEIGHT * 0.42;
   const align =
     position.x < MAP_WIDTH * 0.25
@@ -353,6 +397,20 @@ function MapPopup({
           {travelModeLabel[visit.nextLeg.mode]}
         </p>
       )}
+      {visit.description && (
+        <p className="day-view__map-popup-note">{visit.description}</p>
+      )}
+      {onEditNote && <NoteButton activity={visit} onEdit={onEditNote} />}
+      {visit.placeId && (
+        <Link
+          className="icon-action day-view__map-popup-link"
+          to={routes.place(visit.placeId, tripId)}
+          state={{ backTo: pathname + search }}
+        >
+          <Icon name="eye" />
+          Ver detalhes do lugar
+        </Link>
+      )}
       {onClose && (
         <button
           className="day-view__map-popup-close"
@@ -369,9 +427,11 @@ function MapPopup({
 
 function MapLegend({
   shifts,
+  showRoutes,
   showOptimized,
 }: {
   shifts: TimeOfDay[];
+  showRoutes: boolean;
   showOptimized: boolean;
 }) {
   return (
@@ -385,10 +445,12 @@ function MapLegend({
           {TIME_OF_DAY[shift].label}
         </li>
       ))}
-      <li>
-        <span className="day-graph__legend-line" aria-hidden="true" />
-        Deslocamento
-      </li>
+      {showRoutes && (
+        <li>
+          <span className="day-graph__legend-line" aria-hidden="true" />
+          Deslocamento
+        </li>
+      )}
       {showOptimized && (
         <li>
           <span
