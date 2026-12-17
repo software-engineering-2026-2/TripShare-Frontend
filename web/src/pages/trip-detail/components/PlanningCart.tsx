@@ -55,6 +55,11 @@ export default function PlanningCart({ tripId }: { tripId: string }) {
 
   return (
     <div className="planning-cart">
+      <ExplorePanel
+        tripId={tripId}
+        onAdd={(place) => openEditor({ action: 'add', place })}
+      />
+
       <section
         className="trip-detail__panel planning-cart__panel"
         id="trip-cart"
@@ -62,14 +67,21 @@ export default function PlanningCart({ tripId }: { tripId: string }) {
         aria-labelledby="trip-cart-title"
       >
         <div className="planning-cart__header">
-          <h2
-            className="trip-detail__panel-title"
-            id="trip-cart-title"
-            ref={cartHeading}
-            tabIndex={-1}
-          >
-            Carrinho de atrações
-          </h2>
+          <div>
+            <p className="planning-step-label">Etapa 2 de 3 · Opcional</p>
+            <h2
+              className="trip-detail__panel-title"
+              id="trip-cart-title"
+              ref={cartHeading}
+              tabIndex={-1}
+            >
+              Carrinho de atrações
+            </h2>
+            <p className="trip-detail__panel-subtitle">
+              Itens que ainda não estão no roteiro. Defina dia, duração ou
+              horário só se quiser; a geração cuida do resto.
+            </p>
+          </div>
           {count !== undefined && (
             <span className="planning-cart__count">
               {count} {count === 1 ? 'item não alocado' : 'itens não alocados'}
@@ -118,12 +130,15 @@ export default function PlanningCart({ tripId }: { tripId: string }) {
             onSelect={openItem}
           />
         ))}
+        {Boolean(count) && (
+          <div className="planning-cart__next">
+            <p>Tudo escolhido? Gere o roteiro para organizar os dias.</p>
+            <a className="form-button button-secondary" href="#trip-days-title">
+              Ir para o roteiro
+            </a>
+          </div>
+        )}
       </section>
-
-      <ExplorePanel
-        tripId={tripId}
-        onAdd={(place) => openEditor({ action: 'add', place })}
-      />
 
       {editor?.action === 'add' && (
         <AddCartItemDialog

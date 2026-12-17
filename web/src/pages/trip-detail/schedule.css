@@ -103,3 +103,64 @@ fieldset.trip-schedule__activity {
 .trip-schedule__timeline-list {
   gap: 0.5rem;
 }
+
+.trip-schedule__day-count {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.trip-schedule__empty-day {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+}
+
+.trip-schedule__empty-day p {
+  margin: 0;
+}
+
+.trip-schedule__empty-day .trip-schedule__empty-title {
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.trip-schedule__text-button {
+  min-height: 44px;
+  padding: 0 0.5rem;
+  color: var(--color-danger);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trip-schedule__text-button:hover {
+  text-decoration: underline;
+}
+
+.trip-schedule__text-button:focus-visible {
+  outline: 3px solid var(--color-focus-ring-strong);
+  outline-offset: 2px;
+}
+
+.trip-schedule__notice {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-sun);
+}
+
+.trip-schedule__location-note {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import JourneyArt from '../../../components/journey-art/JourneyArt';
+import PlaceIllustration from '../../../components/place-illustration/PlaceIllustration';
 import PlacePhoto from '../../../components/place-photo/PlacePhoto';
 import {
   ErrorState,
@@ -54,9 +54,11 @@ export default function ExplorePanel({
   );
   const query = selectedCategory ? filtered : all;
   const cards = query.data?.filter((card) =>
-    [card.name, card.neighborhood, ...card.categories.map(({ name }) => name)].some(
-      (value) => value && normalizeSearch(value).includes(searchTerm),
-    ),
+    [
+      card.name,
+      card.neighborhood,
+      ...card.categories.map(({ name }) => name),
+    ].some((value) => value && normalizeSearch(value).includes(searchTerm)),
   );
 
   useEffect(() => {
@@ -87,14 +89,21 @@ export default function ExplorePanel({
       tabIndex={-1}
       aria-labelledby="trip-explore-title"
     >
-      <h2 className="trip-detail__panel-title" id="trip-explore-title">
-        Explorar atrações
-      </h2>
+      <div>
+        <p className="planning-step-label">Etapa 1 de 3</p>
+        <h2 className="trip-detail__panel-title" id="trip-explore-title">
+          Explorar atrações
+        </h2>
+        <p className="trip-detail__panel-subtitle">
+          Adicione ao carrinho os lugares que você quer visitar.
+        </p>
+      </div>
       <label className="planning-cart__category">
         Buscar atrações
         <input
           className="form-control"
           type="search"
+          placeholder="Ex.: museu, praia ou nome do bairro…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -245,10 +254,10 @@ function ExplorePlace({
         photo={card.photoUrl ? { url: card.photoUrl, altText: '' } : null}
         className="planning-cart__photo"
         fallback={
-          <div className="planning-cart__photo planning-cart__photo-placeholder">
-            <JourneyArt />
-            <span>Foto indisponível</span>
-          </div>
+          <PlaceIllustration
+            placeType={card.placeType}
+            className="planning-cart__photo"
+          />
         }
       />
       <div className="planning-cart__place-content">
@@ -262,7 +271,8 @@ function ExplorePlace({
         <p className="planning-cart__muted">
           {hours.length > 0
             ? `${formatTodayHours(hours)}${card.openingHoursEstimated ? ' (estimado)' : ''}`
-            : card.openingHoursDisplay || 'Horário de funcionamento não informado.'}
+            : card.openingHoursDisplay ||
+              'Horário de funcionamento não informado.'}
         </p>
         {card.alreadyAdded && (
           <p className="planning-cart__added">Já adicionado à viagem</p>

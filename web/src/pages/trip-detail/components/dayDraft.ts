@@ -29,6 +29,8 @@ export interface ActivityDraft {
   dayId: string;
   activity?: ScheduledActivity;
   cartItemId?: string;
+  /** Lugar do catálogo/API: a localização vem da fonte e não é editável. */
+  placeId?: string | null;
   assignedDayId?: string | null;
   name: string;
   description: string;
@@ -39,6 +41,11 @@ export interface ActivityDraft {
   timeConstraint: ScheduledActivity['timeConstraint'];
   constraintStart?: string | null;
   constraintEnd?: string | null;
+}
+
+/** Só atividades criadas pelo usuário têm coordenadas editáveis. */
+export function isCatalogPlace(draft: Pick<ActivityDraft, 'placeId'>) {
+  return Boolean(draft.placeId);
 }
 
 export function timeValue(value: string) {
@@ -60,6 +67,7 @@ export function fromActivity(
     key: activity.id,
     dayId,
     activity,
+    placeId: activity.placeId,
     name: activity.name,
     description: activity.description ?? '',
     startsAt: activity.startsAt,
@@ -77,8 +85,9 @@ function toEdit(draft: ActivityDraft, position: number): TripActivityEdit {
   const name = draft.name.trim();
   const durationMinutes = Number(draft.durationMinutes);
   const coordinateChanged =
-    draft.latitude !== String(original?.latitude ?? '') ||
-    draft.longitude !== String(original?.longitude ?? '');
+    !isCatalogPlace(draft) &&
+    (draft.latitude !== String(original?.latitude ?? '') ||
+      draft.longitude !== String(original?.longitude ?? ''));
   return {
     ...(original && { activityId: original.id }),
     ...(draft.cartItemId && { cartItemId: draft.cartItemId }),
@@ -107,10 +116,12 @@ export function validateActivity(draft: ActivityDraft) {
   if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
     return `Informe uma duração de 1 a 1440 minutos para ${name}.`;
   }
-  if ((draft.latitude === '') !== (draft.longitude === ''))
-    return `Informe latitude e longitude para localizar ${name}.`;
-  if (draft.activity?.latitude != null && draft.latitude === '')
-    return `Informe as novas coordenadas para ${name}.`;
+  if (!isCatalogPlace(draft)) {
+    if ((draft.latitude === '') !== (draft.longitude === ''))
+      return `Informe latitude e longitude para localizar ${name}.`;
+    if (draft.activity?.latitude != null && draft.latitude === '')
+      return `Informe as novas coordenadas para ${name}.`;
+  }
   if (
     draft.timeConstraint === 'FIXED_START' &&
     start !== timeValue(draft.constraintStart ?? '')

@@ -1,0 +1,481 @@
+/*
+ * Duas zonas com papéis diferentes:
+ * - .trip-roteiro: o roteiro em si (painel claro e elevado, para consultar e editar);
+ * - .trip-planner: a área de trabalho onde o roteiro é montado e gerado.
+ */
+
+/* ---------- Seu roteiro ---------- */
+
+.trip-roteiro {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.trip-roteiro__header,
+.trip-roteiro__day-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.trip-roteiro__eyebrow,
+.trip-planner__eyebrow {
+  margin: 0 0 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.trip-roteiro__eyebrow {
+  color: var(--color-link);
+}
+
+.trip-roteiro__title,
+.trip-planner__title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: clamp(1.6rem, 2.6vw, 2.2rem);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.trip-roteiro__title:focus-visible,
+.trip-planner:focus-visible {
+  outline: 3px solid var(--color-focus-ring-strong);
+  outline-offset: 4px;
+}
+
+.trip-roteiro__planner-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-link);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.trip-roteiro__planner-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Faixa de dias: cada dia é um "carimbo" com número, data e total de visitas. */
+.trip-roteiro__days {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 -0.25rem;
+  padding: 0.25rem 0.25rem 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+.trip-roteiro__day {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: start;
+  gap: 0.1rem;
+  min-width: 7.5rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    transform 150ms var(--ease-out);
+}
+
+.trip-roteiro__day:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+}
+
+.trip-roteiro__day:focus-visible {
+  outline: 3px solid var(--color-focus-ring-strong);
+  outline-offset: 2px;
+}
+
+.trip-roteiro__day[aria-pressed='true'] {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.trip-roteiro__day-number {
+  font-family: var(--heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.trip-roteiro__day-date {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-roteiro__day-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.trip-roteiro__day-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--heading);
+  font-size: 1.3rem;
+  text-wrap: balance;
+}
+
+.trip-roteiro__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-roteiro__stats li {
+  padding: 0.25rem 0.7rem;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-roteiro__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.trip-roteiro__empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: var(--color-text-muted);
+  background:
+    radial-gradient(
+      circle at 100% 0,
+      var(--color-surface-accent) 0 7rem,
+      transparent 7rem
+    ),
+    var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 18px;
+}
+
+.trip-roteiro__empty p {
+  max-width: 60ch;
+  margin: 0;
+}
+
+.trip-roteiro__empty .trip-roteiro__empty-title {
+  color: var(--color-text);
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+/* Timeline do roteiro: trilho vertical com os mesmos números e cores do mapa. */
+.trip-roteiro .day-itinerary {
+  gap: 0.75rem;
+}
+
+.trip-roteiro .day-itinerary__group {
+  padding: 0;
+  background: none;
+}
+
+.trip-roteiro .day-itinerary__group-header {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.trip-roteiro .day-itinerary__group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.65rem 0.15rem 0.4rem;
+  color: var(--time-title);
+  background: var(--time-bg);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.trip-roteiro .day-itinerary__group-title::before {
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--time-color);
+  border-radius: 999px;
+  content: '';
+}
+
+.trip-roteiro .day-itinerary__list > li {
+  position: relative;
+}
+
+/* Trecho entre duas visitas: linha tracejada no trilho e o tempo ao lado. */
+.trip-roteiro .day-itinerary__travel {
+  position: relative;
+  margin: 0;
+  padding: 0.55rem 0 0.55rem 3.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-roteiro .day-itinerary__travel::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.6rem;
+  border-left: 2px dashed var(--color-border-strong);
+  content: '';
+}
+
+.trip-roteiro .day-itinerary__travel .day-itinerary__tag {
+  margin: 0.25rem 0 0;
+}
+
+.trip-roteiro .day-itinerary__card {
+  position: relative;
+  padding: 0.85rem 1rem 0.85rem 0.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: none;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms,
+    transform 150ms var(--ease-out);
+}
+
+.trip-roteiro .day-itinerary__number {
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0.2rem;
+  box-shadow:
+    0 0 0 3px var(--color-surface),
+    0 0 0 4px var(--time-color);
+}
+
+.trip-roteiro .day-itinerary__card > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trip-roteiro .day-itinerary__name {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.trip-roteiro .day-itinerary__card--selectable {
+  cursor: pointer;
+}
+
+.trip-roteiro .day-itinerary__card--selectable:hover {
+  border-color: var(--time-color);
+  box-shadow: 0 6px 18px -12px #2c293266;
+  transform: translateY(-2px);
+}
+
+.trip-roteiro .day-itinerary__card--selectable:focus-within {
+  border-color: var(--time-color);
+}
+
+.trip-roteiro .day-itinerary__card[data-selected='true'] {
+  background: var(--time-bg);
+  border-color: var(--time-color);
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--time-color);
+}
+
+/* O nome é o botão; a área de clique cobre o card inteiro. */
+.trip-roteiro .day-view__activity-button {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.trip-roteiro .day-view__activity-button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  content: '';
+}
+
+.trip-roteiro .day-view__activity-button:focus-visible {
+  outline: 0;
+}
+
+.trip-roteiro .day-view__activity-button:focus-visible::after {
+  outline: 3px solid var(--color-focus-ring-strong);
+  outline-offset: 2px;
+}
+
+.day-itinerary__map-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.5rem 0.4rem 0 0;
+  color: var(--time-title);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.day-itinerary__map-hint::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--time-color);
+  border-radius: 999px;
+  content: '';
+}
+
+.trip-roteiro .day-itinerary__endpoint {
+  padding: 0.6rem 1rem;
+  background: var(--color-surface-muted);
+  border: 0;
+  border-radius: 12px;
+}
+
+/* ---------- Planejamento (área de trabalho) ---------- */
+
+.trip-planner {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--color-surface-muted);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-panel);
+}
+
+.trip-planner__header p:last-child {
+  max-width: 62ch;
+  margin: 0.4rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.trip-planner__eyebrow {
+  color: var(--color-text-muted);
+}
+
+.trip-planner .planning-steps {
+  background: var(--color-surface);
+}
+
+.trip-planner .trip-detail__panel {
+  border-radius: 18px;
+}
+
+/* ---------- Gerar o roteiro ---------- */
+
+.trip-generate {
+  display: grid;
+  gap: 1rem;
+}
+
+.trip-generate__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.trip-generate__option {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+
+.trip-generate__option--surprise {
+  background:
+    radial-gradient(
+      circle at 100% 0,
+      var(--color-sun) 0 5.5rem,
+      transparent 5.5rem
+    ),
+    var(--color-surface);
+}
+
+.trip-generate__option h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  text-wrap: balance;
+}
+
+.trip-generate__option p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.trip-generate__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--color-link);
+  background: var(--color-surface-accent);
+  border-radius: 12px;
+}
+
+.trip-generate__icon svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.trip-generate__field {
+  display: grid;
+  gap: 0.3rem;
+  width: min(100%, 20rem);
+  font-weight: 600;
+}
+
+.trip-generate__field select {
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+
+.trip-generate .trip-generate__hint {
+  color: var(--color-text);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .trip-roteiro__toolbar,
+  .trip-roteiro__toolbar .form-button {
+    width: 100%;
+  }
+}

@@ -227,7 +227,7 @@ export default function TripForm(props: TripFormProps) {
           name="name"
           type="text"
           autoComplete="off"
-          placeholder="Ex.: Férias com os amigos"
+          placeholder="Dê um nome à viagem, ex.: Férias no Rio 2027…"
           required
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? 'trip-name-error' : undefined}
@@ -256,7 +256,7 @@ export default function TripForm(props: TripFormProps) {
           name="origin"
           type="text"
           autoComplete="address-level2"
-          placeholder="Ex.: Campina Grande"
+          placeholder="Cidade de onde você sai, ex.: Campina Grande…"
           aria-invalid={Boolean(errors.origin)}
           aria-describedby={errors.origin ? 'trip-origin-error' : undefined}
           value={values.origin}

@@ -8,8 +8,11 @@ import { Link, useParams } from 'react-router-dom';
 import { isUuid, routes } from '../../routes/paths';
 import { USE_MOCKS } from '../../commons/config/env';
 import DayItinerary from './components/DayItinerary';
+import GenerateOptions from './components/GenerateOptions';
 import PlanningCart from './components/PlanningCart';
+import PlanningSteps from './components/PlanningSteps';
 import TripMap from './components/TripMap';
+import TripItineraries from './components/TripItineraries';
 import TripSchedule from './components/TripSchedule';
 import {
   formatDayLabel,
@@ -22,6 +25,7 @@ import {
 } from '../../resources/api/trips/tripValidation';
 import { useTrip, useTripActivities } from '../../resources/api/trips/useTrips';
 import './styles.css';
+import './roteiro.css';
 
 export default function TripDetailPage() {
   const { tripId = '' } = useParams();
@@ -51,12 +55,10 @@ export default function TripDetailPage() {
   return (
     <ContentPage className="trip-detail-page" wide>
       <Link className="trip-detail__back-link" to={routes.trips}>
-        ← Voltar para Minhas Viagens
+        <span aria-hidden="true">←</span> Voltar para Minhas Viagens
       </Link>
 
-      {isPending && !isError && (
-        <LoadingState>Carregando viagem...</LoadingState>
-      )}
+      {isPending && !isError && <LoadingState>Carregando viagem…</LoadingState>}
       {isError && (
         <ErrorState
           onRetry={() => {
@@ -87,7 +89,7 @@ export default function TripDetailPage() {
             }
             action={
               <Link
-                className="form-button button-primary"
+                className={`form-button ${USE_MOCKS ? 'button-primary' : 'button-secondary'}`}
                 to={routes.tripPlaces(trip.id)}
               >
                 {USE_MOCKS ? 'Explorar lugares' : 'Catálogo de lugares'}
@@ -97,22 +99,37 @@ export default function TripDetailPage() {
 
           {!USE_MOCKS ? (
             <>
-              <nav
-                className="trip-detail__section-links"
-                aria-label="Planejamento da viagem"
+              <TripSchedule key={`schedule-${trip.id}`} tripId={trip.id} />
+              <section
+                className="trip-planner"
+                id="trip-planner"
+                tabIndex={-1}
+                aria-labelledby="trip-planner-title"
               >
-                <a href="#trip-explore">Explorar atrações</a>
-                <a href="#trip-cart">Carrinho</a>
-                <a href="#trip-itineraries-title">Paradas</a>
-                <a href="#trip-days-title">Roteiro diário</a>
-              </nav>
-              <TripSchedule
-                key={`schedule-${trip.id}`}
-                tripId={trip.id}
-                startDate={trip.startDate}
-                endDate={trip.endDate}
-              />
-              <PlanningCart key={`cart-${trip.id}`} tripId={trip.id} />
+                <header className="trip-planner__header">
+                  <p className="trip-planner__eyebrow">Planejamento</p>
+                  <h2 className="trip-planner__title" id="trip-planner-title">
+                    Montar e gerar o roteiro
+                  </h2>
+                  <p>
+                    Escolha atrações, ajuste o carrinho e gere o roteiro. O
+                    resultado aparece em “Seu roteiro”, no topo da página.
+                  </p>
+                </header>
+                <PlanningSteps key={`steps-${trip.id}`} tripId={trip.id} />
+                <PlanningCart key={`cart-${trip.id}`} tripId={trip.id} />
+                <GenerateOptions
+                  key={`generate-${trip.id}`}
+                  tripId={trip.id}
+                  destination={trip.destination}
+                />
+                <TripItineraries
+                  key={`stops-${trip.id}`}
+                  tripId={trip.id}
+                  startDate={trip.startDate}
+                  endDate={trip.endDate}
+                />
+              </section>
             </>
           ) : tripActivities && schedule ? (
             tripActivities.activities.length === 0 ? (

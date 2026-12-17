@@ -19,9 +19,18 @@ vi.mock('../components/PlanningCart', () => ({
     <section aria-label="Explorar e carrinho">{tripId}</section>
   ),
 }));
+vi.mock('../components/PlanningSteps', () => ({
+  default: () => <section aria-label="Etapas do planejamento" />,
+}));
+vi.mock('../components/GenerateOptions', () => ({
+  default: () => <section aria-label="Gerar o roteiro" />,
+}));
+vi.mock('../components/TripItineraries', () => ({
+  default: () => <section aria-label="Paradas da viagem" />,
+}));
 vi.mock('../components/TripSchedule', () => ({
   default: ({ tripId }: { tripId: string }) => (
-    <section aria-label="Paradas e roteiro diário">{tripId}</section>
+    <section aria-label="Roteiro diário">{tripId}</section>
   ),
 }));
 
@@ -176,11 +185,25 @@ describe('TripDetailPage', () => {
     renderPage(tripId);
 
     expect(
-      await screen.findByRole('region', { name: 'Paradas e roteiro diário' }),
+      await screen.findByRole('region', { name: 'Roteiro diário' }),
     ).toHaveTextContent(tripId);
     expect(
       screen.getByRole('region', { name: 'Explorar e carrinho' }),
     ).toHaveTextContent(tripId);
+    const regions = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label'));
+    expect(regions).toEqual([
+      'Roteiro diário',
+      null,
+      'Etapas do planejamento',
+      'Explorar e carrinho',
+      'Gerar o roteiro',
+      'Paradas da viagem',
+    ]);
+    expect(
+      screen.getByRole('region', { name: 'Montar e gerar o roteiro' }),
+    ).toContainElement(screen.getByRole('region', { name: 'Gerar o roteiro' }));
     expect(getTripMock.mock.calls[0]?.[0]).toBe(tripId);
     expect(getTripActivitiesMock).not.toHaveBeenCalled();
   });
