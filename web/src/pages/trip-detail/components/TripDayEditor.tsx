@@ -62,9 +62,7 @@ export default function TripDayEditor({
   const [departureTime, setDeparture] = useState(day.departureTime);
   const [returnTime, setReturn] = useState(day.returnTime);
   const [drafts, setDrafts] = useState(() =>
-    [...day.activities]
-      .sort((a, b) => a.position - b.position)
-      .map((activity) => fromActivity(activity, day.id)),
+    day.activities.map((activity) => fromActivity(activity, day.id)),
   );
   const [returnIds, setReturnIds] = useState<string[]>([]);
   const [cartId, setCartId] = useState('');
@@ -168,10 +166,17 @@ export default function TripDayEditor({
 
   function movePosition(index: number, offset: number) {
     const items = [...drafts];
-    [items[index], items[index + offset]] = [
-      items[index + offset],
-      items[index],
-    ];
+    const targetIndex = index + offset;
+    const current = items[index];
+    const target = items[targetIndex];
+    if (current.dayId === target.dayId) {
+      // O roteiro salvo usa o horário antes da posição para ordenar a visita.
+      items[index] = { ...target, startsAt: current.startsAt };
+      items[targetIndex] = { ...current, startsAt: target.startsAt };
+    } else {
+      items[index] = target;
+      items[targetIndex] = current;
+    }
     changeDrafts(items);
   }
 
