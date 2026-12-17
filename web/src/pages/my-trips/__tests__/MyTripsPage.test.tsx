@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionContext } from '../../../providers/session';
 import { tripQueryKeys } from '../../../resources/api/trips/tripQueryKeys';
@@ -94,6 +94,10 @@ function respondTrips(
   });
 }
 
+function LocationProbe() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
+
 function renderPage(
   trips: Trip[] = [],
   currentUid: string = uid,
@@ -125,6 +129,7 @@ function renderPage(
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <MyTripsPage />
+          <LocationProbe />
         </MemoryRouter>
       </QueryClientProvider>
     </SessionContext.Provider>,
@@ -220,7 +225,7 @@ describe('Minhas Viagens com o backend real', () => {
     expect(lastRequest().url).toBe('http://api.test/trips?page=1&size=20');
   });
 
-  it('cria uma viagem com período e mostra os dados devolvidos pelo backend', async () => {
+  it('cria uma viagem com período e abre a página dela', async () => {
     const { user, dialog } = await openFormForCreate();
     fireEvent.change(dialog.getByLabelText('Data de início'), {
       target: { value: '2027-07-01' },
@@ -242,7 +247,10 @@ describe('Minhas Viagens com o backend real', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('01/07/2027 – 05/07/2027')).toBeInTheDocument();
     expect(screen.getByText('5 dias')).toBeInTheDocument();
-    expect(screen.getByText('A definir')).toBeInTheDocument();
+    expect(screen.getByText('Destino a definir')).toBeInTheDocument();
+    expect(screen.getByTestId('path')).toHaveTextContent(
+      `/minhas-viagens/${tripId}`,
+    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(lastRequest('POST')).toMatchObject({
       url: 'http://api.test/trips',
@@ -399,7 +407,7 @@ describe('Minhas Viagens com o backend real', () => {
     respond(200, edited);
     respondTrips([edited]);
     await user.click(dialog.getByRole('button', { name: 'Salvar alterações' }));
-    expect(await screen.findByText('Lisboa · PT')).toBeInTheDocument();
+    expect(await screen.findByText('Lisboa')).toBeInTheDocument();
     expect(lastRequest('PATCH').body).toEqual({
       destinationId: destination.id,
     });
@@ -409,7 +417,6 @@ describe('Minhas Viagens com o backend real', () => {
     const { user, dialog } = await openFormForCreate();
     await user.type(dialog.getByLabelText('Data de início'), '2027-07-01');
     await user.type(dialog.getByLabelText('Data de término'), '2027-07-15');
-    await user.click(dialog.getByRole('button', { name: 'Escolher destino' }));
     await user.click(
       dialog.getByRole('button', { name: 'Cadastrar destino manualmente' }),
     );

@@ -36,7 +36,7 @@ const trip: Trip = {
 };
 
 function renderEditForm(onSubmit = vi.fn().mockResolvedValue(undefined)) {
-  render(<TripForm trip={trip} onSubmit={onSubmit} onCancel={vi.fn()} />);
+  render(<TripForm trip={trip} onSubmit={onSubmit} />);
   return { onSubmit };
 }
 
@@ -45,7 +45,7 @@ describe('TripForm em modo de edição', () => {
     renderEditForm();
 
     expect(screen.getByLabelText('Nome')).toHaveValue('Férias de verão');
-    expect(screen.getByLabelText('Origem (opcional)')).toHaveValue(
+    expect(screen.getByLabelText('Origem')).toHaveValue(
       'Campina Grande',
     );
     expect(screen.getByLabelText('Data de início')).toHaveValue('2027-01-10');
@@ -92,7 +92,7 @@ describe('TripForm em modo de edição', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderEditForm();
 
-    await user.clear(screen.getByLabelText('Origem (opcional)'));
+    await user.clear(screen.getByLabelText('Origem'));
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ origin: '' });
@@ -149,7 +149,6 @@ describe('TripForm em modo de edição', () => {
       expect(
         screen.getByRole('button', { name: 'Salvar alterações' }),
       ).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeEnabled();
     },
   );
 

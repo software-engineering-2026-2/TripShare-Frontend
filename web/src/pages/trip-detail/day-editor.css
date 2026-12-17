@@ -1,0 +1,172 @@
+.day-editor {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.day-editor__fields,
+.day-editor__visit > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.day-editor__fields {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.day-editor label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.day-editor label > :is(input, select, textarea) {
+  font-weight: 400;
+}
+
+.day-editor__window {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: 0.75rem;
+}
+
+.day-editor__empty {
+  padding: 1.5rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-radius: 16px;
+}
+
+.day-editor__visits {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.day-editor__visit + .day-editor__visit {
+  border-top: 1px solid var(--color-border);
+}
+
+.day-editor__visit.is-expanded {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  background: var(--color-background);
+  border-radius: 14px;
+}
+
+.day-editor__row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0;
+}
+
+.day-editor__time input {
+  padding-inline: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.day-editor__summary {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.day-editor__summary span {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-editor__row-actions {
+  display: flex;
+}
+
+.day-editor__row-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  color: var(--color-link);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.day-editor__row-actions button:hover:not(:disabled) {
+  background: var(--color-surface-accent);
+}
+
+.day-editor__row-actions button:disabled {
+  color: var(--color-border-strong);
+}
+
+.day-editor__row-actions button:focus-visible {
+  outline-offset: -2px;
+}
+
+.day-editor__panel {
+  display: grid;
+  gap: 1rem;
+  padding: 0.25rem 0 1.1rem;
+}
+
+.day-editor__panel textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.day-editor__add {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.day-editor__from-cart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+/* Salvar continua visível enquanto a lista de visitas rola. */
+.day-editor__footer {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * clamp(1.25rem, 4vw, 2rem));
+  margin: 0 calc(-1 * clamp(1.25rem, 4vw, 2rem))
+    calc(-1 * clamp(1.25rem, 4vw, 2rem));
+  padding: 1rem clamp(1.25rem, 4vw, 2rem);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.day-editor__footer p {
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .day-editor__row {
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+  }
+
+  .day-editor__row-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .day-editor__from-cart {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

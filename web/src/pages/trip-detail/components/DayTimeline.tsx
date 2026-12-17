@@ -8,6 +8,7 @@ import {
 } from '../../../resources/api/trips/itinerary';
 
 import { hasMapLocation } from './dayMapProjection';
+import { NoteButton } from './VisitNoteDialog';
 import {
   buildRouteLegs,
   formatDistance,
@@ -30,16 +31,22 @@ export default function DayTimeline({
   day,
   activeActivityId,
   onSelectActivity,
+  onEditNote,
 }: {
   day: TripDay;
   activeActivityId?: string;
   onSelectActivity?: (id: string) => void;
+  onEditNote?: (activity: TripDay['activities'][number]) => void;
 }) {
   const groups = new Map<
     TimeOfDay,
     { activity: TripDay['activities'][number]; index: number }[]
   >();
   const legs = buildRouteLegs(day.activities);
+  /** Clicar só faz sentido se houver mapa ou observação para abrir. */
+  const isSelectable = (activity: TripDay['activities'][number]) =>
+    Boolean(onSelectActivity) &&
+    (hasMapLocation(activity) || Boolean(onEditNote));
   day.activities.forEach((activity, index) => {
     const shift = getTimeOfDay(toMinutes(activity.startsAt));
     const group = groups.get(shift) ?? [];
@@ -57,7 +64,7 @@ export default function DayTimeline({
       </div>
       {day.activities.length === 0 && (
         <p className="trip-detail__day-empty">
-          Nenhuma atividade programada neste dia.
+          Nenhuma visita programada neste dia.
         </p>
       )}
       {[...groups].map(([shift, items]) => (
@@ -81,7 +88,7 @@ export default function DayTimeline({
                   <TravelLeg day={day} index={index} leg={legs[index]} />
                 )}
                 <article
-                  className={`day-itinerary__card${onSelectActivity && hasMapLocation(activity) ? ' day-itinerary__card--selectable' : ''}`}
+                  className={`day-itinerary__card${isSelectable(activity) ? ' day-itinerary__card--selectable' : ''}`}
                   data-selected={activeActivityId === activity.id}
                 >
                   <span className="day-itinerary__number">{index + 1}</span>
@@ -95,12 +102,12 @@ export default function DayTimeline({
                         ' (dia seguinte)'}
                     </p>
                     <h5 className="day-itinerary__name">
-                      {onSelectActivity && hasMapLocation(activity) ? (
+                      {isSelectable(activity) ? (
                         <button
                           className="day-view__activity-button"
                           type="button"
                           aria-pressed={activeActivityId === activity.id}
-                          onClick={() => onSelectActivity(activity.id)}
+                          onClick={() => onSelectActivity?.(activity.id)}
                         >
                           {activity.name}
                         </button>
@@ -111,22 +118,22 @@ export default function DayTimeline({
                     <p className="day-itinerary__details">
                       {formatDuration(activity.durationMinutes)}
                     </p>
-                    {activity.description && <p>{activity.description}</p>}
-                    {onSelectActivity && hasMapLocation(activity) && (
-                      <span
-                        className="day-itinerary__map-hint"
-                        aria-hidden="true"
-                      >
-                        {activeActivityId === activity.id
-                          ? 'No mapa'
-                          : 'Ver no mapa'}
-                      </span>
+                    {activity.description && (
+                      <p className="day-itinerary__note">
+                        {activity.description}
+                      </p>
                     )}
                     {activity.locationPending && (
                       <span className="day-itinerary__tag">
                         Localização pendente
                       </span>
                     )}
+                    {/* Com localização, a ação fica nos detalhes do mapa. */}
+                    {onEditNote &&
+                      activeActivityId === activity.id &&
+                      !hasMapLocation(activity) && (
+                        <NoteButton activity={activity} onEdit={onEditNote} />
+                      )}
                   </div>
                 </article>
               </li>
@@ -156,12 +163,13 @@ function TravelLeg({
   const activity = day.activities[index];
   const minutes = leg?.minutes ?? activity.travelMinutes;
   if (minutes == null)
-    return <p className="day-itinerary__travel">Estimativa indisponível</p>;
+    return <p className="day-itinerary__travel">Deslocamento sem estimativa</p>;
   const gap = gapMinutes(day, day.activities[index - 1], activity);
 
   return (
     <p className="day-itinerary__travel">
-      Deslocamento estimado · {formatDuration(minutes)}
+      <span className="sr-only">Deslocamento estimado: </span>
+      {formatDuration(minutes)}
       {leg &&
         ` ${travelModeLabel[leg.mode]} · ${formatDistance(leg.distanceKm)}`}
       {gap < minutes && (

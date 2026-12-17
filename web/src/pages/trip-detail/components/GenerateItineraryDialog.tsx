@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import ActionButton from '../../../components/action-button/ActionButton';
 import Modal from '../../../components/modal/Modal';
@@ -6,6 +6,7 @@ import { ErrorState } from '../../../components/request-state/RequestState';
 import type {
   GeneratedItinerary,
   TripDay,
+  TripDaySummary,
 } from '../../../resources/api/days/contract';
 import {
   generateTrip,
@@ -15,20 +16,24 @@ import {
 import { useRefreshTripDiscovery } from '../../../resources/api/trip-discovery/queries';
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 import { ApiError, getApiMessage } from '../../../resources/client/http';
+import '../schedule.css';
 
 interface Props {
   tripId: string;
   revision: number;
   day: Pick<TripDay, 'id' | 'departureTime' | 'returnTime'> | null;
+  /** Gera só os dias desta parada que têm itens no carrinho. */
+  stop?: { name: string; days: TripDaySummary[] };
   onClose: () => void;
   /** Fecha o diálogo e leva ao roteiro gerado. */
-  onViewResult?: () => void;
+  onViewResult?: (firstDayId?: string) => void;
 }
 
 export default function GenerateItineraryDialog({
   tripId,
   revision,
   day,
+  stop,
   onClose,
   onViewResult,
 }: Props) {
@@ -39,8 +44,36 @@ export default function GenerateItineraryDialog({
     day?.returnTime.slice(0, 5) ?? '',
   );
   const refresh = useRefreshTripDiscovery(tripId);
+  /** Dias da parada já gerados, para uma nova tentativa continuar dali. */
+  const partial = useRef<GeneratedItinerary>(null);
+
+  /** A API gera um dia por vez; cada resposta traz a revisão do próximo. */
+  async function generateStop(
+    stopDays: TripDaySummary[],
+    confirmReplacement: boolean,
+  ) {
+    let current = revision;
+    for (const { id, activityCount } of stopDays) {
+      const done = partial.current;
+      if (done?.days.some((generated) => generated.id === id)) continue;
+      const result = await generateTripDay(tripId, id, {
+        revision: current,
+        confirmReplacement: confirmReplacement || activityCount > 0,
+      });
+      current = result.revision;
+      partial.current = {
+        revision: current,
+        days: [...(done?.days ?? []), ...result.days],
+        totals: [...(done?.totals ?? []), ...result.totals],
+        alerts: [...(done?.alerts ?? []), ...result.alerts],
+      };
+    }
+    return partial.current!;
+  }
+
   const generation = useMutation({
     mutationFn: (confirmReplacement: boolean) => {
+      if (stop) return generateStop(stop.days, confirmReplacement);
       const body = { revision, confirmReplacement };
       if (!day) return generateTrip(tripId, body);
 
@@ -53,6 +86,8 @@ export default function GenerateItineraryDialog({
       });
     },
     onSuccess: () => refresh('schedule'),
+    // Parte dos dias da parada pode ter sido gerada antes da falha.
+    onError: () => (stop ? refresh('schedule') : undefined),
   });
   const reload = useMutation({
     mutationFn: () => refresh('schedule'),
@@ -63,6 +98,9 @@ export default function GenerateItineraryDialog({
     generation.error instanceof ApiError ? generation.error.status : null;
   const stale = status === 409 && !replacement;
   const denied = status === 401 || status === 403 || status === 404;
+  const busyDates = (stop?.days ?? [])
+    .filter(({ activityCount }) => activityCount > 0)
+    .map(({ date }) => formatTripPeriod(date, date));
   const pending = generation.isPending || reload.isPending;
 
   return (
@@ -72,19 +110,29 @@ export default function GenerateItineraryDialog({
       onClose={onClose}
     >
       <h2 id="generate-itinerary-title">
-        {day ? 'Gerar roteiro do dia' : 'Gerar roteiros da viagem'}
+        {stop
+          ? `Gerar roteiro de ${stop.name}`
+          : day
+            ? 'Gerar roteiro do dia'
+            : 'Gerar roteiros da viagem'}
       </h2>
       {generation.data ? (
         <>
           <GenerationResult result={generation.data} />
-          <button
-            type="button"
-            className="form-button button-primary"
-            onClick={onViewResult ?? onClose}
-            data-initial-focus
-          >
-            {onViewResult ? 'Ver roteiro' : 'Fechar'}
-          </button>
+          <div className="modal__actions">
+            <button
+              type="button"
+              className="form-button button-primary"
+              onClick={() =>
+                onViewResult
+                  ? onViewResult(generation.data.days[0]?.id)
+                  : onClose()
+              }
+              data-initial-focus
+            >
+              {onViewResult ? 'Ver roteiro' : 'Fechar'}
+            </button>
+          </div>
         </>
       ) : (
         <form
@@ -96,10 +144,19 @@ export default function GenerateItineraryDialog({
           }}
         >
           <p>
-            {day
-              ? 'O roteiro usa os itens do carrinho atribuídos a este dia, na melhor ordem de visita.'
-              : 'Os itens do carrinho sem dia definido serão distribuídos entre os dias, e cada dia terá as visitas ordenadas por proximidade e horários.'}
+            {stop
+              ? `O roteiro usa os itens do carrinho reservados para os dias da parada: ${stop.days.map(({ date }) => formatTripPeriod(date, date)).join(', ')}.`
+              : day
+                ? 'O roteiro usa os itens do carrinho atribuídos a este dia, na melhor ordem de visita.'
+                : 'Os itens do carrinho sem dia definido serão distribuídos entre os dias, e cada dia terá as visitas ordenadas por proximidade e horários.'}
           </p>
+          {busyDates.length > 0 && (
+            <p role="status">
+              {busyDates.join(', ')}{' '}
+              {busyDates.length === 1 ? 'já tem visitas' : 'já têm visitas'}:
+              elas serão mantidas e reorganizadas junto com as novas.
+            </p>
+          )}
           {day && (
             <fieldset
               className="trip-schedule__form"
@@ -145,16 +202,7 @@ export default function GenerateItineraryDialog({
               </ErrorState>
             )
           )}
-          <div className="trip-schedule__actions">
-            <button
-              type="button"
-              className="form-button button-secondary"
-              disabled={pending}
-              onClick={onClose}
-              data-initial-focus
-            >
-              Cancelar
-            </button>
+          <div className="modal__actions">
             {stale ? (
               <ActionButton
                 type="button"
@@ -219,7 +267,7 @@ export function GenerationResult({ result }: { result: GeneratedItinerary }) {
   return (
     <>
       <p role="status">Geração concluída.</p>
-      <p>Revise cada dia no roteiro diário e ajuste o que precisar.</p>
+      <p>Revise cada dia no roteiro e ajuste o que precisar.</p>
       {result.totals.length > 0 && (
         <ul aria-label="Totais por dia">
           {result.totals.map((total) => (

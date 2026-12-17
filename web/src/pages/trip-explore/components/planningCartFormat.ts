@@ -11,8 +11,8 @@ import type {
 
 export const CART_WARNING_LABELS: Record<CartWarningCode, string> = {
   DUPLICATE_PLACE: 'Este lugar já está no carrinho ou no roteiro.',
-  OUTSIDE_DAY_WINDOW: 'A atividade fica fora do horário definido para o dia.',
-  OVERLAP: 'A atividade se sobrepõe a outra atividade do dia.',
+  OUTSIDE_DAY_WINDOW: 'A visita fica fora do horário definido para o dia.',
+  OVERLAP: 'A visita se sobrepõe a outra visita do dia.',
 };
 
 export function getCartConflict(error: unknown) {

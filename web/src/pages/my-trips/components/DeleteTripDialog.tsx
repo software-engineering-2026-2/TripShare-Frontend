@@ -92,7 +92,7 @@ export default function DeleteTripDialog({
 
       {error && <ErrorState>{error}</ErrorState>}
 
-      <div className="new-trip-form__actions trip-delete__actions">
+      <div className="modal__actions trip-delete__actions">
         <button
           className="form-button button-secondary"
           type="button"

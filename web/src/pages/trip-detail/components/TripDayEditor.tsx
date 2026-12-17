@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import ActionButton from '../../../components/action-button/ActionButton';
 import Modal from '../../../components/modal/Modal';
@@ -17,21 +17,30 @@ import {
   getTripDay,
   saveTripDays,
 } from '../../../resources/api/days/services';
-import { formatDuration } from '../../../resources/api/trips/itinerary';
-import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
+import {
+  formatDuration,
+  formatTime,
+} from '../../../resources/api/trips/itinerary';
 import { useTripCart } from '../../../resources/api/trip-discovery/queries';
 import { ApiError, getApiMessage } from '../../../resources/client/http';
 import DayWarnings from './DayWarnings';
 import {
   buildDaySave,
   DayRevisionError,
+  draftSnapshot,
   fromActivity,
+  fromCartItem,
   isCatalogPlace,
   localTimeInputProps,
+  newVisit,
+  nextFreeStart,
+  shortTime,
   timeValue,
   validateActivity,
   type ActivityDraft,
 } from './dayDraft';
+import { formatLongDay, formatShortDay } from './showItinerary';
+import '../day-editor.css';
 
 class DayConfirmationRequired extends Error {
   readonly input: SaveTripDaysInput;
@@ -51,6 +60,8 @@ interface Props {
   onClose: () => void;
   onRefresh: () => Promise<unknown>;
   notice?: string;
+  /** Abre com uma visita em branco, pronta para preencher. */
+  startWithVisit?: boolean;
 }
 
 export default function TripDayEditor({
@@ -60,16 +71,38 @@ export default function TripDayEditor({
   onClose,
   onRefresh,
   notice,
+  startWithVisit = false,
 }: Props) {
   const { day } = source;
-  const [departureTime, setDeparture] = useState(day.departureTime);
-  const [returnTime, setReturn] = useState(day.returnTime);
-  const [drafts, setDrafts] = useState(() =>
-    day.activities.map((activity) => fromActivity(activity, day.id)),
+  const [departureTime, setDeparture] = useState(() =>
+    shortTime(day.departureTime),
+  );
+  const [returnTime, setReturn] = useState(() => shortTime(day.returnTime));
+  const [drafts, setDrafts] = useState(() => {
+    const saved = day.activities.map((activity) =>
+      fromActivity(activity, day.id),
+    );
+    return startWithVisit
+      ? [
+          ...saved,
+          newVisit(day.id, nextFreeStart(saved, day.id, departureTime)),
+        ]
+      : saved;
+  });
+  const [expandedKey, setExpandedKey] = useState(() =>
+    startWithVisit ? drafts[drafts.length - 1].key : '',
   );
   const [returnIds, setReturnIds] = useState<string[]>([]);
   const [cartId, setCartId] = useState('');
   const [error, setError] = useState('');
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const snapshot = draftSnapshot(
+    { departureTime, returnTime },
+    drafts,
+    returnIds,
+  );
+  const [savedSnapshot] = useState(snapshot);
+  const dirty = snapshot !== savedSnapshot;
   const cart = useTripCart(tripId);
   const cartItems = [
     ...(cart.data?.global ?? []),
@@ -126,21 +159,25 @@ export default function TripDayEditor({
     if (!stale) save.reset();
   }
 
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function requestClose() {
+    if (dirty) setConfirmingDiscard(true);
+    else onClose();
+  }
+
   function addManual() {
-    changeDrafts([
-      ...drafts,
-      {
-        key: crypto.randomUUID(),
-        dayId: day.id,
-        name: '',
-        description: '',
-        startsAt: departureTime,
-        durationMinutes: '',
-        latitude: '',
-        longitude: '',
-        timeConstraint: 'FREE',
-      },
-    ]);
+    const visit = newVisit(
+      day.id,
+      nextFreeStart(drafts, day.id, departureTime),
+    );
+    changeDrafts([...drafts, visit]);
+    setExpandedKey(visit.key);
   }
 
   function addFromCart() {
@@ -148,22 +185,11 @@ export default function TripDayEditor({
     if (!item) return;
     changeDrafts([
       ...drafts,
-      {
-        key: item.id,
-        dayId: day.id,
-        cartItemId: item.id,
-        placeId: item.placeId,
-        assignedDayId: item.dayId,
-        name: item.name,
-        description: item.description ?? '',
-        startsAt: item.constraintStart ?? departureTime,
-        durationMinutes: String(item.durationMinutes),
-        latitude: String(item.latitude ?? ''),
-        longitude: String(item.longitude ?? ''),
-        timeConstraint: item.timeConstraint,
-        constraintStart: item.constraintStart,
-        constraintEnd: item.constraintEnd,
-      },
+      fromCartItem(
+        item,
+        day.id,
+        nextFreeStart(drafts, day.id, departureTime, item),
+      ),
     ]);
     setCartId('');
   }
@@ -204,11 +230,13 @@ export default function TripDayEditor({
       timeValue(departureTime) < timeValue(returnTime)
         ? ''
         : 'O horário de saída precisa ser anterior ao retorno.';
-    const activityError = drafts.map(validateActivity).find(Boolean);
+    const invalid = drafts.find((draft) => validateActivity(draft));
+    const activityError = invalid && validateActivity(invalid);
+    if (invalid) setExpandedKey(invalid.key);
     const validationError =
       windowError ||
       activityError ||
-      (removedAll ? 'Para descartar todas as atividades, use Limpar dia.' : '');
+      (removedAll ? 'Para descartar todas as visitas, use Limpar dia.' : '');
     setError(validationError);
     if (!validationError) save.mutate(confirmation?.input);
   }
@@ -216,42 +244,45 @@ export default function TripDayEditor({
   const saveError =
     getApiMessage(save.error) ===
     'Activity scheduling violates its time constraint'
-      ? 'A atividade precisa respeitar a restrição de horário do carrinho.'
+      ? 'A visita precisa respeitar o horário definido no carrinho.'
       : 'Não foi possível salvar o roteiro. Revise os dados e tente novamente.';
 
   return (
     <Modal
       titleId="trip-day-editor-title"
-      onClose={onClose}
+      size="wide"
+      onClose={requestClose}
       allowClose={!pending}
     >
       <h2 id="trip-day-editor-title">
-        Editar roteiro · {formatTripPeriod(day.date, day.date)}
+        Editar {formatLongDay(day.date).toLocaleLowerCase('pt-BR')}
       </h2>
       {notice && <p className="trip-schedule__notice">{notice}</p>}
-      <form className="trip-schedule__form" onSubmit={submit}>
+      <form className="day-editor" autoComplete="off" onSubmit={submit}>
         <fieldset
-          className="trip-schedule__form"
+          className="day-editor__fields"
           disabled={pending || stale !== null}
         >
-          <div className="trip-schedule__fields">
+          <div className="day-editor__window">
             <label>
               Saída
               <input
                 className="form-control"
+                name="departureTime"
                 {...localTimeInputProps}
                 value={departureTime}
                 onChange={(event) => {
                   setDeparture(event.target.value);
                   save.reset();
                 }}
-                data-initial-focus
+                data-initial-focus={startWithVisit ? undefined : true}
               />
             </label>
             <label>
               Retorno
               <input
                 className="form-control"
+                name="returnTime"
                 {...localTimeInputProps}
                 value={returnTime}
                 onChange={(event) => {
@@ -261,75 +292,92 @@ export default function TripDayEditor({
               />
             </label>
           </div>
-          <div className="trip-schedule__actions">
+
+          {drafts.length === 0 ? (
+            <p className="day-editor__empty">
+              Nenhuma visita neste dia. Adicione uma do carrinho ou crie a sua.
+            </p>
+          ) : (
+            <ol className="day-editor__visits" aria-label="Visitas do dia">
+              {drafts.map((draft, index) => (
+                <VisitRow
+                  key={draft.key}
+                  draft={draft}
+                  index={index}
+                  total={drafts.length}
+                  days={days}
+                  expanded={draft.key === expandedKey}
+                  onToggle={() =>
+                    setExpandedKey(draft.key === expandedKey ? '' : draft.key)
+                  }
+                  onChange={(item) =>
+                    changeDrafts(
+                      drafts.map((previous) =>
+                        previous.key === item.key ? item : previous,
+                      ),
+                    )
+                  }
+                  onMove={(offset) => movePosition(index, offset)}
+                  onRemove={(returnToCart) => removeDraft(draft, returnToCart)}
+                />
+              ))}
+            </ol>
+          )}
+
+          <div className="day-editor__add">
+            {cart.isPending && (
+              <LoadingState>Carregando itens do carrinho…</LoadingState>
+            )}
+            {cart.isError && (
+              <ErrorState onRetry={() => void cart.refetch()}>
+                Não foi possível carregar os itens do carrinho.
+              </ErrorState>
+            )}
+            {cartItems.length > 0 && (
+              <div className="day-editor__from-cart">
+                <label>
+                  Adicionar do carrinho
+                  <select
+                    className="form-control"
+                    name="cartItemId"
+                    value={cartId}
+                    onChange={(event) => setCartId(event.target.value)}
+                  >
+                    <option value="">Selecione uma atração</option>
+                    {cartItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} · {formatDuration(item.durationMinutes)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="form-button button-secondary"
+                  type="button"
+                  onClick={addFromCart}
+                  disabled={!cartId}
+                >
+                  Adicionar ao dia
+                </button>
+              </div>
+            )}
             <button
               className="form-button button-secondary"
               type="button"
               onClick={addManual}
             >
-              Adicionar atividade manual
+              <span aria-hidden="true">+</span> Nova visita manual
             </button>
           </div>
-          {cart.isPending && (
-            <LoadingState>Carregando itens do carrinho…</LoadingState>
-          )}
-          {cart.isError && (
-            <ErrorState onRetry={() => void cart.refetch()}>
-              Não foi possível carregar os itens do carrinho.
-            </ErrorState>
-          )}
-          {cartItems.length > 0 && (
-            <div className="trip-schedule__inline-field">
-              <label>
-                Item do carrinho para este dia
-                <select
-                  className="form-control"
-                  value={cartId}
-                  onChange={(event) => setCartId(event.target.value)}
-                >
-                  <option value="">Selecione um item</option>
-                  {cartItems.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {formatDuration(item.durationMinutes)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="form-button button-secondary"
-                type="button"
-                onClick={addFromCart}
-                disabled={!cartId}
-              >
-                Adicionar ao dia
-              </button>
-            </div>
-          )}
-          {drafts.map((draft, index) => (
-            <ActivityFields
-              key={draft.key}
-              draft={draft}
-              index={index}
-              total={drafts.length}
-              days={days}
-              onChange={(item) =>
-                changeDrafts(
-                  drafts.map((previous) =>
-                    previous.key === item.key ? item : previous,
-                  ),
-                )
-              }
-              onMove={(offset) => movePosition(index, offset)}
-              onRemove={(returnToCart) => removeDraft(draft, returnToCart)}
-            />
-          ))}
           {returnIds.length > 0 && (
             <p role="status">
-              {returnIds.length} atividade(s) serão devolvidas ao carrinho ao
-              salvar.
+              {returnIds.length === 1
+                ? '1 visita volta ao carrinho ao salvar.'
+                : `${returnIds.length} visitas voltam ao carrinho ao salvar.`}
             </p>
           )}
         </fieldset>
+
         {error && <ErrorState>{error}</ErrorState>}
         {stale && <ErrorState>{stale.message}</ErrorState>}
         {save.isError && !stale && !confirmation && (
@@ -341,46 +389,80 @@ export default function TripDayEditor({
             <DayWarnings warnings={confirmation.warnings} days={days} />
           </ErrorState>
         )}
-        <div className="trip-schedule__actions">
-          <button
-            className="form-button button-secondary"
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-          >
-            Cancelar
-          </button>
-          {stale ? (
-            <ActionButton
-              className="form-button button-primary"
+
+        {confirmingDiscard ? (
+          <div className="modal__actions day-editor__footer" role="alert">
+            <p>Descartar as alterações que você não salvou?</p>
+            <button
+              className="form-button button-secondary"
               type="button"
-              pending={reload.isPending}
-              pendingLabel="Recarregando…"
-              onClick={() => reload.mutate()}
+              onClick={() => setConfirmingDiscard(false)}
+              autoFocus
             >
-              Recarregar roteiro
-            </ActionButton>
-          ) : (
-            <ActionButton
-              className="form-button button-primary"
-              type="submit"
-              pending={save.isPending}
-              pendingLabel="Salvando…"
+              Continuar editando
+            </button>
+            <button
+              className="form-button trip-schedule__danger"
+              type="button"
+              onClick={onClose}
             >
-              {confirmation ? 'Confirmar avisos e salvar' : 'Salvar roteiro'}
-            </ActionButton>
-          )}
-        </div>
+              Descartar
+            </button>
+          </div>
+        ) : (
+          <div className="modal__actions day-editor__footer">
+            {stale ? (
+              <ActionButton
+                className="form-button button-primary"
+                type="button"
+                pending={reload.isPending}
+                pendingLabel="Recarregando…"
+                onClick={() => reload.mutate()}
+              >
+                Recarregar roteiro
+              </ActionButton>
+            ) : (
+              <ActionButton
+                className="form-button button-primary"
+                type="submit"
+                pending={save.isPending}
+                pendingLabel="Salvando…"
+              >
+                {confirmation ? 'Confirmar avisos e salvar' : 'Salvar roteiro'}
+              </ActionButton>
+            )}
+          </div>
+        )}
       </form>
     </Modal>
   );
 }
 
-function ActivityFields({
+/** Horário de término e restrição, resumidos em uma linha. */
+function visitSummary(draft: ActivityDraft) {
+  const start = timeValue(draft.startsAt);
+  const duration = Number(draft.durationMinutes);
+  const end = start + duration;
+  return [
+    Number.isFinite(end) && duration > 0
+      ? `${formatDuration(duration)} · até ${formatTime(Math.floor(end))}${end >= 1440 ? ' do dia seguinte' : ''}`
+      : 'Informe horário e duração',
+    draft.timeConstraint === 'FIXED_START' &&
+      `fixo às ${shortTime(draft.constraintStart ?? '')}`,
+    draft.timeConstraint === 'WINDOW' &&
+      `entre ${shortTime(draft.constraintStart ?? '')} e ${shortTime(draft.constraintEnd ?? '')}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function VisitRow({
   draft,
   index,
   total,
   days,
+  expanded,
+  onToggle,
   onChange,
   onMove,
   onRemove,
@@ -389,172 +471,186 @@ function ActivityFields({
   index: number;
   total: number;
   days: TripDaySummary[];
+  expanded: boolean;
+  onToggle: () => void;
   onChange: (draft: ActivityDraft) => void;
   onMove: (offset: number) => void;
   onRemove: (returnToCart?: boolean) => void;
 }) {
-  const start = timeValue(draft.startsAt);
-  const end = start + Number(draft.durationMinutes);
-  const validEnd = Number.isFinite(end) && Number(draft.durationMinutes) > 0;
-  const endHours = validEnd
-    ? String(Math.floor(end / 60) % 24).padStart(2, '0')
-    : '';
-  const endMinutes = validEnd
-    ? String(Math.floor(end % 60)).padStart(2, '0')
-    : '';
+  const panelId = useId();
+  const title = draft.name.trim() || `Nova visita ${index + 1}`;
+  const isBlank = !draft.activity && !draft.cartItemId && !draft.name;
 
   return (
-    <fieldset className="trip-schedule__activity trip-schedule__form">
-      <legend>{draft.name.trim() || `Nova atividade ${index + 1}`}</legend>
-      <label>
-        Nome
-        <input
-          className="form-control"
-          value={draft.name}
-          onChange={(event) => onChange({ ...draft, name: event.target.value })}
-          required
-          maxLength={160}
-        />
-      </label>
-      <div className="trip-schedule__fields">
-        <label>
-          Horário de início
-          <input
-            className="form-control"
-            {...localTimeInputProps}
-            value={draft.startsAt}
-            onChange={(event) =>
-              onChange({ ...draft, startsAt: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Duração em minutos
-          <input
-            className="form-control"
-            type="number"
-            min="1"
-            max="1440"
-            required
-            value={draft.durationMinutes}
-            onChange={(event) =>
-              onChange({ ...draft, durationMinutes: event.target.value })
-            }
-          />
-        </label>
-      </div>
-      {validEnd && (
-        <p>
-          Término estimado às {endHours}:{endMinutes}
-          {end >= 1440 && ' do dia seguinte'}.
-        </p>
-      )}
-      {draft.timeConstraint === 'FIXED_START' && (
-        <p>Horário fixo às {draft.constraintStart}.</p>
-      )}
-      {draft.timeConstraint === 'WINDOW' && (
-        <p>
-          Janela de visita {draft.constraintStart} – {draft.constraintEnd}.
-        </p>
-      )}
-      <label>
-        Observações
-        <textarea
-          className="form-control"
-          value={draft.description}
-          onChange={(event) =>
-            onChange({ ...draft, description: event.target.value })
-          }
-        />
-      </label>
-      {isCatalogPlace(draft) ? (
-        <p className="trip-schedule__location-note">
-          A localização vem do catálogo de lugares e não pode ser alterada.
-        </p>
-      ) : (
-        <div className="trip-schedule__fields">
-          <label>
-            Latitude <span>(opcional)</span>
+    <li className={`day-editor__visit${expanded ? ' is-expanded' : ''}`}>
+      <fieldset>
+        <legend className="sr-only">{title}</legend>
+        <div className="day-editor__row">
+          <label className="day-editor__time">
+            <span className="sr-only">Horário de início</span>
             <input
               className="form-control"
-              type="number"
-              step="0.000001"
-              min="-90"
-              max="90"
-              value={draft.latitude}
+              {...localTimeInputProps}
+              value={draft.startsAt}
               onChange={(event) =>
-                onChange({ ...draft, latitude: event.target.value })
+                onChange({ ...draft, startsAt: event.target.value })
               }
             />
           </label>
-          <label>
-            Longitude <span>(opcional)</span>
-            <input
-              className="form-control"
-              type="number"
-              step="0.000001"
-              min="-180"
-              max="180"
-              value={draft.longitude}
-              onChange={(event) =>
-                onChange({ ...draft, longitude: event.target.value })
-              }
-            />
-          </label>
+          <div className="day-editor__summary">
+            <strong>{title}</strong>
+            <span>{visitSummary(draft)}</span>
+          </div>
+          <div className="day-editor__row-actions">
+            <button
+              type="button"
+              aria-label={`Subir ${title}`}
+              onClick={() => onMove(-1)}
+              disabled={index === 0}
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+            <button
+              type="button"
+              aria-label={`Descer ${title}`}
+              onClick={() => onMove(1)}
+              disabled={index === total - 1}
+            >
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button
+              type="button"
+              aria-label={`${expanded ? 'Fechar' : 'Editar'} ${title}`}
+              aria-expanded={expanded}
+              aria-controls={expanded ? panelId : undefined}
+              onClick={onToggle}
+            >
+              {expanded ? 'Fechar' : 'Editar'}
+            </button>
+          </div>
         </div>
-      )}
-      {days.length > 1 && !draft.assignedDayId && (
-        <label>
-          Dia da atividade
-          <select
-            className="form-control"
-            value={draft.dayId}
-            onChange={(event) =>
-              onChange({ ...draft, dayId: event.target.value })
-            }
-          >
-            {days.map(({ id, date }) => (
-              <option value={id} key={id}>
-                {formatTripPeriod(date, date)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <div className="trip-schedule__actions">
-        <button
-          className="form-button button-secondary"
-          type="button"
-          onClick={() => onMove(-1)}
-          disabled={index === 0}
-        >
-          Subir posição
-        </button>
-        <button
-          className="form-button button-secondary"
-          type="button"
-          onClick={() => onMove(1)}
-          disabled={index === total - 1}
-        >
-          Descer posição
-        </button>
-        <button
-          className="form-button button-secondary"
-          type="button"
-          onClick={() => onRemove()}
-        >
-          Remover
-        </button>
-        {draft.activity && (
-          <button
-            className="form-button button-secondary"
-            type="button"
-            onClick={() => onRemove(true)}
-          >
-            Devolver ao carrinho
-          </button>
+        {expanded && (
+          <div className="day-editor__panel" id={panelId}>
+            <label>
+              Nome
+              <input
+                className="form-control"
+                value={draft.name}
+                placeholder="Ex.: Almoço com a família…"
+                onChange={(event) =>
+                  onChange({ ...draft, name: event.target.value })
+                }
+                required
+                maxLength={160}
+                autoFocus={isBlank}
+                data-initial-focus={isBlank || undefined}
+              />
+            </label>
+            <div className="trip-schedule__fields">
+              <label>
+                Duração em minutos
+                <input
+                  className="form-control"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  required
+                  value={draft.durationMinutes}
+                  onChange={(event) =>
+                    onChange({ ...draft, durationMinutes: event.target.value })
+                  }
+                />
+              </label>
+              {days.length > 1 && !draft.assignedDayId && (
+                <label>
+                  Dia da visita
+                  <select
+                    className="form-control"
+                    value={draft.dayId}
+                    onChange={(event) =>
+                      onChange({ ...draft, dayId: event.target.value })
+                    }
+                  >
+                    {days.map(({ id, date }, dayIndex) => (
+                      <option value={id} key={id}>
+                        Dia {dayIndex + 1} · {formatShortDay(date)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <label>
+              Observação
+              <textarea
+                className="form-control"
+                value={draft.description}
+                placeholder="Ex.: comprar ingresso antes…"
+                onChange={(event) =>
+                  onChange({ ...draft, description: event.target.value })
+                }
+              />
+            </label>
+            {isCatalogPlace(draft) ? (
+              <p className="trip-schedule__location-note">
+                A localização vem do catálogo de lugares e não pode ser
+                alterada.
+              </p>
+            ) : (
+              <div className="trip-schedule__fields">
+                <label>
+                  Latitude
+                  <input
+                    className="form-control"
+                    type="number"
+                    placeholder="Se souber…"
+                    step="0.000001"
+                    min="-90"
+                    max="90"
+                    value={draft.latitude}
+                    onChange={(event) =>
+                      onChange({ ...draft, latitude: event.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Longitude
+                  <input
+                    className="form-control"
+                    type="number"
+                    placeholder="Se souber…"
+                    step="0.000001"
+                    min="-180"
+                    max="180"
+                    value={draft.longitude}
+                    onChange={(event) =>
+                      onChange({ ...draft, longitude: event.target.value })
+                    }
+                  />
+                </label>
+              </div>
+            )}
+            <div className="trip-schedule__actions">
+              {draft.activity && (
+                <button
+                  className="form-button button-secondary"
+                  type="button"
+                  onClick={() => onRemove(true)}
+                >
+                  Devolver ao carrinho
+                </button>
+              )}
+              <button
+                className="trip-schedule__text-button"
+                type="button"
+                onClick={() => onRemove()}
+              >
+                Remover visita
+              </button>
+            </div>
+          </div>
         )}
-      </div>
-    </fieldset>
+      </fieldset>
+    </li>
   );
 }

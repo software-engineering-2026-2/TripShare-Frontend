@@ -1,45 +1,80 @@
 .destination-picker {
   display: grid;
-  gap: 12px;
+  gap: 0.9rem;
   min-inline-size: 0;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .destination-picker legend {
-  padding-inline: 4px;
-  font-weight: 500;
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.destination-picker__hint {
+  color: var(--color-text-muted);
+}
+
+.destination-picker__search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem auto;
+  align-items: end;
+  gap: 0.75rem;
 }
 
 .destination-picker__fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
 }
 
 .destination-picker__field {
   display: grid;
-  gap: 6px;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
 .destination-picker__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem 1rem;
+}
+
+.destination-picker__link {
+  min-height: 44px;
+  padding: 0;
+  color: var(--color-link);
+  background: transparent;
+  border: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .destination-picker__results {
   display: grid;
-  gap: 6px;
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .destination-picker__results button {
+  justify-content: flex-start;
   width: 100%;
   text-align: left;
+}
+
+@media (max-width: 560px) {
+  .destination-picker__search {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
 }

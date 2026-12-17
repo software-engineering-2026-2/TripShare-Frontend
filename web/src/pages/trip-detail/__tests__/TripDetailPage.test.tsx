@@ -14,20 +14,6 @@ import TripDetailPage from '..';
 
 const config = vi.hoisted(() => ({ USE_MOCKS: true }));
 vi.mock('../../../commons/config/env', () => config);
-vi.mock('../components/PlanningCart', () => ({
-  default: ({ tripId }: { tripId: string }) => (
-    <section aria-label="Explorar e carrinho">{tripId}</section>
-  ),
-}));
-vi.mock('../components/PlanningSteps', () => ({
-  default: () => <section aria-label="Etapas do planejamento" />,
-}));
-vi.mock('../components/GenerateOptions', () => ({
-  default: () => <section aria-label="Gerar o roteiro" />,
-}));
-vi.mock('../components/TripItineraries', () => ({
-  default: () => <section aria-label="Paradas da viagem" />,
-}));
 vi.mock('../components/TripSchedule', () => ({
   default: ({ tripId }: { tripId: string }) => (
     <section aria-label="Roteiro diário">{tripId}</section>
@@ -178,7 +164,8 @@ describe('TripDetailPage', () => {
       await screen.findByText('Não foi possível carregar a viagem.'),
     ).toBeInTheDocument();
   });
-  it('conecta as áreas de planejamento à viagem consultada no modo real', async () => {
+
+  it('mostra o roteiro, as abas e a edição da viagem no modo real', async () => {
     config.USE_MOCKS = false;
     const tripId = '12345678-1234-4234-8234-123456789abc';
     getTripMock.mockResolvedValue({ ...trip, id: tripId });
@@ -188,22 +175,34 @@ describe('TripDetailPage', () => {
       await screen.findByRole('region', { name: 'Roteiro diário' }),
     ).toHaveTextContent(tripId);
     expect(
-      screen.getByRole('region', { name: 'Explorar e carrinho' }),
-    ).toHaveTextContent(tripId);
-    const regions = screen
-      .getAllByRole('region')
-      .map((region) => region.getAttribute('aria-label'));
-    expect(regions).toEqual([
-      'Roteiro diário',
-      null,
-      'Etapas do planejamento',
-      'Explorar e carrinho',
-      'Gerar o roteiro',
-      'Paradas da viagem',
-    ]);
+      screen.getByRole('heading', { level: 1, name: 'Férias de verão' }),
+    ).toBeInTheDocument();
+    const tabs = within(
+      screen.getByRole('navigation', { name: 'Áreas da viagem' }),
+    );
+    expect(tabs.getByRole('link', { name: 'Roteiro' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(
-      screen.getByRole('region', { name: 'Montar e gerar o roteiro' }),
-    ).toContainElement(screen.getByRole('region', { name: 'Gerar o roteiro' }));
+      tabs.getByRole('link', { name: 'Explorar atrações' }),
+    ).toHaveAttribute('href', `/minhas-viagens/${tripId}/explorar`);
+    expect(document.title).toBe('Roteiro · Férias de verão · TripShare');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Editar viagem' }),
+    );
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Editar viagem' }),
+    );
+    expect(dialog.getByLabelText('Nome')).toHaveValue('Férias de verão');
+    expect(
+      dialog.getByRole('heading', { name: 'Paradas da viagem' }),
+    ).toBeInTheDocument();
+    // Salvar vem por último, depois das paradas.
+    expect(dialog.getAllByRole('button').at(-1)).toHaveTextContent(
+      'Salvar alterações',
+    );
     expect(getTripMock.mock.calls[0]?.[0]).toBe(tripId);
     expect(getTripActivitiesMock).not.toHaveBeenCalled();
   });

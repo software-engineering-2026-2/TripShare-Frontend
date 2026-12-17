@@ -15,7 +15,13 @@ const trips: Trip[] = [
     startDate: '2027-01-10',
     endDate: '2027-01-20',
     durationDays: 11,
-    destination: null,
+    destination: {
+      id: 'lisboa',
+      name: 'Lisboa',
+      municipality: null,
+      region: null,
+      countryCode: 'PT',
+    },
   },
   {
     id: '2',
@@ -64,7 +70,7 @@ describe('TripList', () => {
     expect(onNewTrip).toHaveBeenCalledTimes(1);
   });
 
-  it('lista as viagens com origem, período e duração', () => {
+  it('lista as viagens com destino, origem, período e duração', () => {
     renderTripList();
 
     const items = screen.getAllByRole('listitem');
@@ -73,12 +79,13 @@ describe('TripList', () => {
     expect(
       screen.getByRole('heading', { name: 'Férias de verão' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Saindo de')).toBeInTheDocument();
-    expect(screen.getByText('Campina Grande')).toBeInTheDocument();
+    expect(screen.getByText('Saindo de Campina Grande')).toBeInTheDocument();
+    expect(screen.getByText('Lisboa')).toBeInTheDocument();
+    expect(screen.getByText('Portugal')).toBeInTheDocument();
     expect(screen.getByText('10/01/2027 – 20/01/2027')).toBeInTheDocument();
     expect(screen.getByText('11 dias')).toBeInTheDocument();
 
-    expect(screen.getByText('A definir')).toBeInTheDocument();
+    expect(screen.getByText('Destino a definir')).toBeInTheDocument();
     expect(screen.getByText('01/07/2027')).toBeInTheDocument();
     expect(screen.getByText('1 dia')).toBeInTheDocument();
     expect(
@@ -110,11 +117,11 @@ describe('TripList', () => {
     expect(onDeleteTrip).toHaveBeenCalledWith(trips[1]);
   });
 
-  it('leva para a tela da viagem pelo botão Explorar viagem', () => {
+  it('leva para a tela da viagem pelo nome no card', () => {
     renderTripList();
 
     expect(
-      screen.getByRole('link', { name: 'Explorar viagem Férias de verão' }),
+      screen.getByRole('link', { name: 'Férias de verão' }),
     ).toHaveAttribute('href', '/minhas-viagens/1');
   });
 });

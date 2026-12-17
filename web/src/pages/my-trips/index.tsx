@@ -7,6 +7,9 @@ import {
   LoadingState,
 } from '../../components/request-state/RequestState';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { routes } from '../../routes/paths';
 import { destinationSaveKey } from '../../resources/api/destinations/queries';
 import DeleteTripDialog from './components/DeleteTripDialog';
 import TripForm from './components/TripForm';
@@ -25,6 +28,8 @@ import './styles.css';
 import JourneyArt from '../../components/journey-art/JourneyArt';
 
 export default function MyTripsPage() {
+  const navigate = useNavigate();
+  useDocumentTitle('Minhas viagens');
   const [page, setPage] = useState(0);
   const { data: tripsPage, isLoading, isError, refetch } = useTrips(page);
   const tripsActions = useTripActions();
@@ -43,8 +48,9 @@ export default function MyTripsPage() {
   }
 
   async function handleCreateTrip(input: CreateTripInput) {
-    await tripsActions.create(input);
+    const trip = await tripsActions.create(input);
     setIsFormOpen(false);
+    void navigate(routes.trip(trip.id));
   }
 
   async function handleUpdateTrip(input: UpdateTripInput) {
@@ -162,7 +168,6 @@ export default function MyTripsPage() {
             {...(editingTrip
               ? { trip: editingTrip, onSubmit: handleUpdateTrip }
               : { onSubmit: handleCreateTrip })}
-            onCancel={closeForm}
           />
         </Modal>
       )}

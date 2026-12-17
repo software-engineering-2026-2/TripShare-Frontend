@@ -1,5 +1,3 @@
-.trip-schedule,
-.trip-schedule__section,
 .trip-schedule__form {
   display: grid;
   gap: 1rem;
@@ -8,8 +6,7 @@
 
 .trip-schedule__header,
 .trip-schedule__actions,
-.trip-schedule__stop,
-.trip-schedule__inline-field {
+.trip-schedule__stop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -21,10 +18,9 @@
   justify-content: space-between;
 }
 
-.trip-schedule__header h3,
-.trip-schedule__stop h3 {
+.trip-schedule__stop h4 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
 }
 
 .trip-schedule__stop-list {
@@ -39,8 +35,7 @@
   overflow-wrap: anywhere;
 }
 
-.trip-schedule__stop p,
-.trip-schedule__activity p {
+.trip-schedule__stop p {
   color: var(--color-text-muted);
 }
 
@@ -60,31 +55,10 @@
   min-width: 0;
 }
 
-.trip-schedule__inline-field {
-  align-items: end;
-}
-
-.trip-schedule__inline-field label {
-  flex: 1 1 12rem;
-}
-
 fieldset.trip-schedule__form {
   padding: 0;
   margin: 0;
   border: 0;
-}
-
-fieldset.trip-schedule__activity {
-  padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-}
-
-.trip-schedule__activity legend {
-  max-width: 100%;
-  padding: 0 0.25rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
 .trip-schedule__warnings {
@@ -98,34 +72,6 @@ fieldset.trip-schedule__activity {
 .trip-schedule__danger {
   background: var(--color-danger);
   color: var(--color-surface);
-}
-
-.trip-schedule__timeline-list {
-  gap: 0.5rem;
-}
-
-.trip-schedule__day-count {
-  font-weight: 400;
-  opacity: 0.85;
-}
-
-.trip-schedule__empty-day {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-control);
-  color: var(--color-text-muted);
-}
-
-.trip-schedule__empty-day p {
-  margin: 0;
-}
-
-.trip-schedule__empty-day .trip-schedule__empty-title {
-  color: var(--color-text);
-  font-size: 1.05rem;
-  font-weight: 600;
 }
 
 .trip-schedule__text-button {
@@ -163,4 +109,125 @@ fieldset.trip-schedule__activity {
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-size: 0.9rem;
+}
+
+/* Paradas, dentro do diálogo de edição da viagem. */
+.trip-stops {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.trip-stops h3 {
+  margin-bottom: 0.35rem;
+  font-size: 1.3rem;
+  letter-spacing: -0.03em;
+}
+
+.trip-stops .trip-schedule__header p {
+  max-width: 48ch;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Diálogo do roteiro surpresa ---------- */
+
+fieldset.surprise__group {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.surprise__group legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.surprise__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.trip-schedule__form label.surprise__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.surprise__option:has(input:checked) {
+  background: var(--color-surface-accent);
+  border-color: var(--color-link);
+}
+
+.surprise__option:has(input:focus-visible) {
+  outline: 3px solid var(--color-link);
+  outline-offset: 2px;
+}
+
+.surprise__option input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--color-link);
+}
+
+.surprise__option small,
+.surprise__hint {
+  color: var(--color-text-muted);
+}
+
+.surprise__option small {
+  font-size: 0.875rem;
+}
+
+.trip-stops__notice {
+  padding: 0.7rem 1rem;
+  background: var(--color-mint);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+
+.trip-stops__notice:empty {
+  position: absolute;
+  padding: 0;
+}
+
+/* ---------- Observação da visita ---------- */
+
+.visit-note__field {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+/* Fica acima da área de clique que cobre o card. */
+.visit-note__button {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  color: var(--color-link);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.visit-note__button:focus-visible {
+  outline-offset: 2px;
 }

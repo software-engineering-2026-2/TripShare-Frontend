@@ -74,9 +74,9 @@ async function fillValidForm(user: UserEvent) {
   );
   await user.type(screen.getByLabelText('Senha'), 'senha123!');
   await user.type(screen.getByLabelText('Confirmação de senha'), 'senha123!');
-  await user.type(screen.getByLabelText('Bio (opcional)'), 'Gosto de viagens');
+  await user.type(screen.getByLabelText('Bio'), 'Gosto de viagens');
   await user.type(
-    screen.getByLabelText('Cidade natal (opcional)'),
+    screen.getByLabelText('Cidade natal'),
     'Campina Grande, PB',
   );
 }
@@ -352,7 +352,7 @@ describe('RegisterForm', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com');
     expect(screen.getByLabelText('Nome de usuário')).toHaveValue('ana');
-    expect(screen.getByLabelText('Bio (opcional)')).toHaveValue(
+    expect(screen.getByLabelText('Bio')).toHaveValue(
       'Gosto de viagens',
     );
     expect(screen.getByRole('button', { name: 'Cadastrar' })).toBeEnabled();

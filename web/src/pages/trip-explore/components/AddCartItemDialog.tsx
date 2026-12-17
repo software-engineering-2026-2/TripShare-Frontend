@@ -7,6 +7,7 @@ import type {
   AddTripCartItem,
   ExploreCard,
 } from '../../../resources/api/trip-discovery/contract';
+import { suggestedDuration } from '../../../resources/api/trip-discovery/placeTypes';
 import { useRefreshTripDiscovery } from '../../../resources/api/trip-discovery/queries';
 import { addTripCartItem } from '../../../resources/api/trip-discovery/services';
 import {
@@ -24,21 +25,22 @@ export default function AddCartItemDialog({
   tripId,
   place,
   days,
+  initialDayId = '',
+  anyDay = true,
   onClose,
   onSaved,
 }: {
   tripId: string;
   place: ExploreCard;
   days: CartDayOption[];
+  initialDayId?: string;
+  /** Falso quando a visita precisa ficar em um dos dias oferecidos. */
+  anyDay?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const [duration, setDuration] = useState(
-    place.estimatedDurationMinutes == null
-      ? ''
-      : String(place.estimatedDurationMinutes),
-  );
-  const [dayId, setDayId] = useState('');
+  const [duration, setDuration] = useState(String(suggestedDuration(place)));
+  const [dayId, setDayId] = useState(initialDayId);
   const [startsAt, setStartsAt] = useState('');
   const notice = useRef<HTMLDivElement>(null);
   const refresh = useRefreshTripDiscovery(tripId);
@@ -49,8 +51,8 @@ export default function AddCartItemDialog({
       await refresh(scheduled ? 'schedule' : 'explore');
       onSaved(
         scheduled
-          ? 'Atração adicionada ao roteiro.'
-          : 'Atração adicionada ao carrinho.',
+          ? `${place.name} entrou no roteiro.`
+          : `${place.name} entrou no carrinho.`,
       );
     },
   });
@@ -80,24 +82,20 @@ export default function AddCartItemDialog({
       allowClose={!add.isPending}
     >
       <h2 id="add-cart-item-title">Adicionar {place.name}</h2>
-      <form
-        className="planning-cart__editor"
-        autoComplete="off"
-        onSubmit={submit}
-      >
+      <form className="cart-form" autoComplete="off" onSubmit={submit}>
         <fieldset disabled={add.isPending || Boolean(conflict)}>
           <CartDurationField value={duration} onChange={setDuration} />
           {days.length > 0 && (
             <CartDayField
               days={days}
               value={dayId}
-              placeholder="Qualquer dia"
+              placeholder={anyDay ? 'Qualquer dia' : undefined}
               onChange={setDayId}
             />
           )}
           {dayId && (
             <label>
-              Horário de início (opcional)
+              Horário de início
               <input
                 className="form-control"
                 type="time"
@@ -112,7 +110,7 @@ export default function AddCartItemDialog({
 
         {conflict && pendingInput ? (
           <div
-            className="planning-cart__notice"
+            className="cart-form__notice"
             ref={notice}
             tabIndex={-1}
             role="alert"
@@ -138,15 +136,7 @@ export default function AddCartItemDialog({
           )
         )}
 
-        <div className="planning-cart__actions">
-          <button
-            className="form-button button-secondary"
-            type="button"
-            disabled={add.isPending}
-            onClick={onClose}
-          >
-            Cancelar
-          </button>
+        <div className="modal__actions">
           {conflict && pendingInput ? (
             <button
               className="form-button button-primary"

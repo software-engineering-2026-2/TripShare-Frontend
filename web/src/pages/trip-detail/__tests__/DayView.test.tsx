@@ -1,10 +1,12 @@
 import {
   cleanup,
   fireEvent,
-  render,
+  render as testingRender,
   screen,
   within,
 } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import type {
   ScheduledActivity,
@@ -26,6 +28,10 @@ vi.mock('../../../resources/api/trip-discovery/queries', () => ({
 }));
 
 afterEach(cleanup);
+
+function render(ui: ReactElement) {
+  return testingRender(ui, { wrapper: MemoryRouter });
+}
 
 const activity: ScheduledActivity = {
   id: 'first',
@@ -86,9 +92,11 @@ it('combina roteiro e itens não alocados do dia e globais no modo Só lista', (
   );
   expect(screen.getByRole('heading', { name: 'Museu' })).toBeVisible();
   expect(
-    screen.getByText('Deslocamento estimado · 11 min de carro · 1,6 km'),
+    screen.getByText(/^11 min de carro · 1,6 km/, {
+      selector: '.day-itinerary__travel',
+    }),
   ).toBeVisible();
-  expect(screen.getByText('Estimativa indisponível')).toBeVisible();
+  expect(screen.getByText('Deslocamento sem estimativa')).toBeVisible();
   expect(screen.getByText('Localização pendente')).toBeVisible();
   expect(screen.getByText('Item deste dia')).toBeVisible();
   expect(screen.getByText('Item global')).toBeVisible();
@@ -140,7 +148,7 @@ it('mostra lista e grafo lado a lado, com numeração, turnos e seleção compar
   expect(
     screen.queryByRole('heading', { name: 'Museu' }),
   ).not.toBeInTheDocument();
-  expect(screen.getByText('Atividades sem localização')).toBeVisible();
+  expect(screen.getByText('Visitas sem localização')).toBeVisible();
   expect(museumPin).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -197,10 +205,12 @@ it('atualiza tempos, marcadores e seleção quando a versão salva muda', () => 
     screen.getByRole('button', { name: '2. Novo mercado · Tarde' }),
   ).toHaveAttribute('aria-pressed', 'true');
   expect(
-    screen.queryByText('Deslocamento estimado · 11 min de carro · 1,6 km'),
+    screen.queryByText(/11 min de carro · 1,6 km/, {
+      selector: '.day-itinerary__travel',
+    }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByText(/Deslocamento estimado · 21 min de carro/),
+    screen.getByText(/21 min de carro/, { selector: '.day-itinerary__travel' }),
   ).toBeVisible();
 
   rerender(
@@ -215,7 +225,7 @@ it('atualiza tempos, marcadores e seleção quando a versão salva muda', () => 
   expect(
     screen.getByRole('button', { name: '1. Museu · Manhã' }),
   ).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.getByText('Estimativa indisponível')).toBeVisible();
+  expect(screen.getByText('Deslocamento sem estimativa')).toBeVisible();
 });
 
 it('usa a estimativa salva quando falta localização e avisa sobre tempo apertado', () => {
@@ -241,7 +251,9 @@ it('usa a estimativa salva quando falta localização e avisa sobre tempo aperta
   expect(
     screen.getByText(/Tempo apertado: só 5 min entre as visitas/),
   ).toBeVisible();
-  expect(screen.getByText('Deslocamento estimado · 15 min')).toBeVisible();
+  expect(
+    screen.getByText(/^15 min/, { selector: '.day-itinerary__travel' }),
+  ).toBeVisible();
 });
 
 it('sugere uma ordem de visita mais curta e permite aplicá-la', () => {
@@ -319,7 +331,9 @@ it('mantém a timeline e não solicita mapa para atividades sem coordenadas', ()
   ).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Almoço' })).toBeVisible();
   expect(container.querySelector('img')).toBeNull();
-  expect(screen.queryByText('Estimativa indisponível')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText('Deslocamento sem estimativa'),
+  ).not.toBeInTheDocument();
 });
 
 it('exibe mensagens próprias para restrições e estimativas pendentes', () => {
@@ -334,9 +348,50 @@ it('exibe mensagens próprias para restrições e estimativas pendentes', () => 
   );
 
   expect(
-    screen.getByText(/Atividade fora do horário definido pela restrição/),
+    screen.getByText(/Visita fora do horário definido para ela/),
   ).toBeVisible();
   expect(
     screen.getByText(/Estimativa de deslocamento indisponível/),
   ).toBeVisible();
+});
+
+it('alterna entre as rotas e a visão afastada da cidade', () => {
+  const { container } = render(<DayView day={day} tripId="trip" />);
+  const map = within(screen.getByRole('region', { name: 'Mapa do dia' }));
+  const tile = () => container.querySelector('img')?.getAttribute('src');
+  const detailed = tile();
+  expect(container.querySelectorAll('.day-graph__edge')).toHaveLength(1);
+
+  fireEvent.click(map.getByRole('button', { name: 'Cidade' }));
+  expect(container.querySelectorAll('.day-graph__edge')).toHaveLength(0);
+  expect(tile()).not.toBe(detailed);
+  expect(
+    map.getByRole('button', { name: '1. Museu · Manhã' }),
+  ).toBeInTheDocument();
+  expect(map.queryByText('Deslocamento')).not.toBeInTheDocument();
+
+  fireEvent.click(map.getByRole('button', { name: 'Rotas' }));
+  expect(container.querySelectorAll('.day-graph__edge')).toHaveLength(1);
+});
+
+it('abre os detalhes do lugar do catálogo a partir do mapa', () => {
+  render(
+    <DayView
+      day={{
+        ...day,
+        activities: [{ ...activity, placeId: 'place-1' }, market],
+      }}
+      tripId="trip"
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Museu' }));
+  expect(
+    screen.getByRole('link', { name: 'Ver detalhes do lugar' }),
+  ).toHaveAttribute('href', '/locais/place-1?tripId=trip');
+
+  // Visita criada pelo usuário não tem página de lugar.
+  fireEvent.click(screen.getByRole('button', { name: 'Mercado' }));
+  expect(
+    screen.queryByRole('link', { name: 'Ver detalhes do lugar' }),
+  ).not.toBeInTheDocument();
 });

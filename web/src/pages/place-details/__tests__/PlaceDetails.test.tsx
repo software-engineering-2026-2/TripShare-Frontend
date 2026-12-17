@@ -51,7 +51,8 @@ describe('PlaceDetails', () => {
     expect(screen.getByText('Museu de ciências.')).toBeInTheDocument();
     expect(getInfo('Bairro')).toHaveTextContent('Centro');
     expect(getInfo('Endereço')).toHaveTextContent('Praça Mauá, 1, Centro');
-    expect(getInfo('Coordenadas')).toHaveTextContent('-22.8944, -43.1795');
+    expect(screen.queryByText('Coordenadas')).not.toBeInTheDocument();
+    expect(screen.queryByText(/-22\.8944/)).not.toBeInTheDocument();
     expect(getInfo('Duração estimada da visita')).toHaveTextContent('1h30');
     expect(getInfo('Custos')).toHaveTextContent('R$ 30,00');
     expect(getInfo('Terça-feira')).toHaveTextContent('10:00 – 18:00');
@@ -70,14 +71,13 @@ describe('PlaceDetails', () => {
     for (const label of [
       'Bairro',
       'Endereço',
-      'Coordenadas',
       'Duração estimada da visita',
       'Custos',
     ]) {
       expect(getInfo(label)).toHaveTextContent('Não informado');
     }
     // Descrição e horário de funcionamento também ficam como "Não informado".
-    expect(screen.getAllByText('Não informado')).toHaveLength(7);
+    expect(screen.getAllByText('Não informado')).toHaveLength(6);
     expect(
       screen.getByText('Fonte das informações: Não informado'),
     ).toBeInTheDocument();

@@ -21,26 +21,23 @@ import {
 } from './CartFields';
 import { cartErrorMessage } from './planningCartFormat';
 
-export type CartItemAction = 'details' | 'constraint' | 'remove';
+export type CartItemAction = 'adjust' | 'remove';
 
 const CONSTRAINT_TYPES: TimeConstraint[] = ['FREE', 'FIXED_START', 'WINDOW'];
 const CONSTRAINT_NAMES: Record<TimeConstraint, string> = {
-  FREE: 'Livre',
-  FIXED_START: 'Início fixo',
-  WINDOW: 'Janela de visita',
+  FREE: 'Livre: o roteiro escolhe',
+  FIXED_START: 'Começar em um horário fixo',
+  WINDOW: 'Dentro de um intervalo',
 };
 
 const ACTION_TITLES: Record<CartItemAction, string> = {
-  details: 'Editar item',
-  constraint: 'Definir restrição de horário',
+  adjust: 'Ajustar visita',
   remove: 'Remover item',
 };
 
 const ACTION_ERRORS: Record<CartItemAction, string> = {
-  details:
-    'Não foi possível atualizar o item. Confira o dia, a duração e a restrição de horário.',
-  constraint:
-    'Não foi possível salvar a restrição de horário. Confira os valores informados.',
+  adjust:
+    'Não foi possível salvar o ajuste. Confira o dia, a duração e o horário.',
   remove: 'Não foi possível remover o item. Tente novamente.',
 };
 
@@ -74,39 +71,68 @@ export default function EditCartItemDialog({
   const [end, setEnd] = useState(item.constraintEnd ?? '');
   const [localError, setLocalError] = useState('');
   const refresh = useRefreshTripDiscovery(tripId);
+
+  async function saveAdjustment() {
+    const minutes = Number(duration);
+    const constraint: UpdateTripCartItemTimeConstraint =
+      type === 'WINDOW'
+        ? { type, start, end }
+        : type === 'FIXED_START'
+          ? { type, start }
+          : { type };
+    const changesVisit =
+      minutes !== item.durationMinutes || dayId !== (item.dayId ?? '');
+    const changesConstraint =
+      type !== item.timeConstraint ||
+      (type !== 'FREE' && start !== (item.constraintStart ?? '')) ||
+      (type === 'WINDOW' && end !== (item.constraintEnd ?? ''));
+    let outsideHours = false;
+
+    const saveVisit = async () => {
+      if (!changesVisit) return;
+      await updateTripCartItem(tripId, item.id, {
+        ...(dayId && dayId !== item.dayId && { dayId }),
+        durationMinutes: minutes,
+      });
+    };
+    const saveConstraint = async () => {
+      if (!changesConstraint) return;
+      const { warnings } = await updateTripCartItemTimeConstraint(
+        tripId,
+        item.id,
+        constraint,
+      );
+      outsideHours = warnings.includes('OUTSIDE_OPENING_HOURS');
+    };
+
+    // A janela precisa comportar a duração a cada chamada: ao aumentar a
+    // visita, a janela muda antes; ao diminuir, depois.
+    if (minutes > item.durationMinutes) {
+      await saveConstraint();
+      await saveVisit();
+    } else {
+      await saveVisit();
+      await saveConstraint();
+    }
+    return outsideHours
+      ? 'Visita ajustada, mas o horário fica fora do funcionamento registrado.'
+      : 'Visita ajustada.';
+  }
+
   const actionMutation = useMutation({
     mutationFn: async () => {
       if (action === 'remove') {
         await deleteTripCartItem(tripId, item.id);
         return 'Item removido do carrinho.';
       }
-      if (action === 'details') {
-        await updateTripCartItem(tripId, item.id, {
-          ...(dayId && dayId !== item.dayId && { dayId }),
-          durationMinutes: Number(duration),
-        });
-        return 'Item atualizado.';
-      }
-
-      const input: UpdateTripCartItemTimeConstraint =
-        type === 'WINDOW'
-          ? { type, start, end }
-          : type === 'FIXED_START'
-            ? { type, start }
-            : { type };
-      const result = await updateTripCartItemTimeConstraint(
-        tripId,
-        item.id,
-        input,
-      );
-      return result.warnings.includes('OUTSIDE_OPENING_HOURS')
-        ? 'Restrição salva fora do horário de funcionamento registrado.'
-        : 'Restrição de horário salva.';
+      return saveAdjustment();
     },
     onSuccess: async (message) => {
       await refresh(action === 'remove' ? 'explore' : 'cart');
       onSaved(message);
     },
+    // Dia e horário são salvos em chamadas separadas: uma pode ter passado.
+    onError: () => refresh('cart'),
   });
   const { isPending } = actionMutation;
 
@@ -115,25 +141,12 @@ export default function EditCartItemDialog({
     if (isPending) return;
     setLocalError('');
     if (
-      action === 'constraint' &&
+      action === 'adjust' &&
       type === 'WINDOW' &&
-      toSeconds(end) - toSeconds(start) < item.durationMinutes * 60
+      toSeconds(end) - toSeconds(start) < Number(duration) * 60
     ) {
       setLocalError(
-        'A janela de visita deve ter pelo menos a duração da atividade.',
-      );
-      return;
-    }
-    if (
-      action === 'details' &&
-      item.timeConstraint === 'WINDOW' &&
-      item.constraintStart &&
-      item.constraintEnd &&
-      toSeconds(item.constraintEnd) - toSeconds(item.constraintStart) <
-        Number(duration) * 60
-    ) {
-      setLocalError(
-        'A duração deve caber na janela de visita. Para ampliar a janela, edite a restrição de horário.',
+        'A janela de visita deve ter pelo menos a duração da visita.',
       );
       return;
     }
@@ -151,12 +164,8 @@ export default function EditCartItemDialog({
       <h2 id="edit-cart-item-title">{ACTION_TITLES[action]}</h2>
       <p id="edit-cart-item-name">{item.name}</p>
 
-      <form
-        className="planning-cart__editor"
-        autoComplete="off"
-        onSubmit={submit}
-      >
-        {action === 'details' && (
+      <form className="cart-form" autoComplete="off" onSubmit={submit}>
+        {action === 'adjust' && (
           <fieldset disabled={isPending}>
             <CartDurationField value={duration} onChange={setDuration} />
             {days.length > 0 && (
@@ -167,16 +176,11 @@ export default function EditCartItemDialog({
                 onChange={setDayId}
               />
             )}
-          </fieldset>
-        )}
-        {action === 'constraint' && (
-          <fieldset disabled={isPending}>
             <label>
-              Restrição de horário
+              Horário da visita
               <select
                 className="form-control"
                 name="type"
-                data-initial-focus
                 value={type}
                 onChange={(event) =>
                   setType(event.target.value as TimeConstraint)
@@ -201,7 +205,7 @@ export default function EditCartItemDialog({
               <TimeField label="Fim" name="end" value={end} onChange={setEnd} />
             )}
             {type !== 'FREE' && (
-              <p className="planning-cart__muted">
+              <p className="cart-form__hint">
                 Formato de 24 horas, como 14:30.
               </p>
             )}
@@ -218,16 +222,18 @@ export default function EditCartItemDialog({
           )
         )}
 
-        <div className="planning-cart__actions">
-          <button
-            className="form-button button-secondary"
-            type="button"
-            data-initial-focus={action === 'remove' ? true : undefined}
-            disabled={isPending}
-            onClick={onClose}
-          >
-            Cancelar
-          </button>
+        <div className="modal__actions">
+          {action === 'remove' && (
+            <button
+              className="form-button button-secondary"
+              type="button"
+              data-initial-focus
+              disabled={isPending}
+              onClick={onClose}
+            >
+              Cancelar
+            </button>
+          )}
           <ActionButton
             pending={isPending}
             pendingLabel={action === 'remove' ? 'Removendo…' : 'Salvando…'}

@@ -1,4 +1,4 @@
-import type { Coordinates, OpeningHours } from './contract';
+import type { OpeningHours } from './contract';
 import { formatTime } from './placeFormat';
 
 const WEEKDAY_NAMES = [
@@ -45,11 +45,4 @@ export function formatDuration(minutes: number): string {
   if (hours === 0) return `${rest} min`;
   if (rest === 0) return `${hours}h`;
   return `${hours}h${String(rest).padStart(2, '0')}`;
-}
-
-export function formatCoordinates({
-  latitude,
-  longitude,
-}: Coordinates): string {
-  return `${latitude}, ${longitude}`;
 }
