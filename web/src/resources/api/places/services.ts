@@ -1,10 +1,44 @@
 import { requestAuthenticated } from '../../client/tripshare';
-import type { ApiPage } from '../../client/http';
+import { ApiTransportError, type ApiPage } from '../../client/http';
 import { apiRoutes } from '../paths';
 import { USE_MOCKS } from '../../../commons/config/env';
 import { mockGetPlace, mockGetPlaces } from './mock';
 
-import type { Place, PlaceResponse, PlacesPage } from './contract';
+import type {
+  Place,
+  PlaceDetail,
+  PlaceDetailResponse,
+  PlaceResponse,
+  PlacesPage,
+} from './contract';
+import { CATEGORY_LABELS } from './placeFormat';
+
+function toPlaceDetails(response: PlaceDetailResponse): PlaceDetail {
+  const categories = Object.keys(CATEGORY_LABELS) as Place['categories'];
+  const category = categories.find((value) => value === response.placeType);
+  return {
+    id: response.placeId,
+    name: response.name,
+    categories: category ? [category] : [],
+    category: response.category,
+    neighborhood: response.neighborhood,
+    photo: response.photoUrl ? { url: response.photoUrl, altText: null } : null,
+    openingHours: response.openingHours.map((hours) => ({
+      ...hours,
+      closesNextDay: hours.closesAt < hours.opensAt,
+    })),
+    openingHoursEstimated: response.openingHoursEstimated,
+    description: response.description,
+    coordinates:
+      response.latitude != null && response.longitude != null
+        ? { latitude: response.latitude, longitude: response.longitude }
+        : null,
+    address: response.address,
+    estimatedDurationMinutes: response.estimatedDurationMinutes,
+    cost: response.priceLevel == null ? null : `Nível ${response.priceLevel} de 4`,
+    source: response.source === 'FOURSQUARE' ? 'Foursquare' : response.source,
+  };
+}
 
 export function toPlace(response: PlaceResponse): Place {
   return {
@@ -47,7 +81,25 @@ export async function getPlaces(
   return { ...response, content: response.content.map(toPlace) };
 }
 
-export function getPlace(id: string): Promise<Place | null> {
-  // TODO(backend): GET /places/{id}. Em modo real, os detalhes vêm do catálogo da viagem.
-  return USE_MOCKS ? mockGetPlace(id) : Promise.resolve(null);
+export async function getPlace(id: string, signal?: AbortSignal): Promise<Place> {
+  if (USE_MOCKS) return mockGetPlace(id);
+
+  const response = await requestAuthenticated<PlaceDetailResponse>(
+    apiRoutes.places.detail(id),
+    { method: 'GET', signal },
+  );
+  if (!response.placeId) throw new ApiTransportError('response', response);
+  return { ...toPlaceDetails(response), id: response.placeId };
+}
+
+export async function getExternalPlace(
+  source: 'FOURSQUARE',
+  externalId: string,
+  signal?: AbortSignal,
+): Promise<PlaceDetail> {
+  const response = await requestAuthenticated<PlaceDetailResponse>(
+    apiRoutes.places.external(source, externalId),
+    { method: 'GET', signal },
+  );
+  return toPlaceDetails(response);
 }

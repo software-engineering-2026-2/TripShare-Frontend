@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPlaces } from '../../resources/api/places/services';
+import { getPlace, getPlaces } from '../../resources/api/places/services';
 import type { PlacesPage } from '../../resources/api/places/contract';
 import { appRoutes } from '..';
 import { routes } from '../paths';
@@ -20,11 +20,13 @@ vi.mock('../../resources/api/places/services', async (importOriginal) => ({
     typeof import('../../resources/api/places/services')
   >()),
   getPlaces: vi.fn(),
+  getPlace: vi.fn(),
 }));
 
 const tripId = '40000000-0000-0000-0000-000000000001';
 const placeId = '30000000-0000-0000-0000-000000000001';
 const getPlacesMock = vi.mocked(getPlaces);
+const getPlaceMock = vi.mocked(getPlace);
 const page: PlacesPage = {
   content: [
     {
@@ -75,6 +77,7 @@ function renderRoutes(
 
 beforeEach(() => {
   getPlacesMock.mockReset().mockResolvedValue(page);
+  getPlaceMock.mockReset().mockResolvedValue(page.content[0]);
 });
 
 afterEach(cleanup);
@@ -103,26 +106,23 @@ describe('navegação e parâmetros', () => {
     expect(
       await screen.findByRole('heading', { name: 'Museu do Amanhã' }),
     ).toBeInTheDocument();
-    expect(getPlacesMock).toHaveBeenCalledOnce();
-    expect(getPlacesMock).toHaveBeenCalledWith(
-      tripId,
-      1,
-      20,
-      expect.any(AbortSignal),
-    );
+    expect(getPlaceMock).toHaveBeenCalledWith(placeId, expect.any(AbortSignal));
+    expect(getPlacesMock).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('link', { name: 'Voltar' }));
     expect(router.state.location.pathname + router.state.location.search).toBe(
       routes.tripPlaces(tripId, 1),
     );
     expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
+    expect(getPlacesMock).toHaveBeenCalledWith(tripId, 1, 20, expect.any(AbortSignal));
   });
 
-  it('explica como abrir um lugar sem contexto e não consulta o catálogo', async () => {
+  it('consulta diretamente um lugar sem contexto de viagem', async () => {
     renderRoutes(routes.place(placeId));
     expect(
-      await screen.findByRole('heading', { name: 'Local indisponível' }),
+      await screen.findByRole('heading', { name: 'Museu do Amanhã' }),
     ).toBeInTheDocument();
+    expect(getPlaceMock).toHaveBeenCalledWith(placeId, expect.any(AbortSignal));
     expect(getPlacesMock).not.toHaveBeenCalled();
   });
 

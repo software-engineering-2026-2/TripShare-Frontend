@@ -23,6 +23,11 @@ export const apiRoutes = {
     search: destinations,
     create: destinations,
   },
+  places: {
+    detail: (placeId: string) => `/places/${encodeURIComponent(placeId)}`,
+    external: (source: string, externalId: string) =>
+      `/places/external/${encodeURIComponent(source)}/${encodeURIComponent(externalId)}`,
+  },
   trips: {
     list: trips,
     detail: trip,

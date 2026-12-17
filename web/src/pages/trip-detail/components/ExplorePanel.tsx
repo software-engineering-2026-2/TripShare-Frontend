@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import JourneyArt from '../../../components/journey-art/JourneyArt';
 import PlacePhoto from '../../../components/place-photo/PlacePhoto';
 import {
   ErrorState,
   LoadingState,
 } from '../../../components/request-state/RequestState';
-import {
-  formatDuration,
-  formatWeekHours,
-} from '../../../resources/api/places/placeDetailsFormat';
 import { useTripItineraries } from '../../../resources/api/itineraries/queries';
+import { formatTodayHours } from '../../../resources/api/places/placeFormat';
+import {
+  isPlaceRemovedError,
+  useExternalPlace,
+} from '../../../resources/api/places/usePlace';
 import type { ExploreCard } from '../../../resources/api/trip-discovery/contract';
 import { useTripExplore } from '../../../resources/api/trip-discovery/queries';
+import PlaceDetails from '../../place-details/components/PlaceDetails';
 import { cartErrorMessage } from './planningCartFormat';
+
+function normalizeSearch(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .trim();
+}
 
 export default function ExplorePanel({
   tripId,
@@ -24,6 +34,8 @@ export default function ExplorePanel({
   const [itineraryId, setItineraryId] = useState('');
   const [itineraryPage, setItineraryPage] = useState(0);
   const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
   const itineraries = useTripItineraries(tripId, itineraryPage);
   const itineraryUnavailable =
     itineraryId &&
@@ -41,6 +53,20 @@ export default function ExplorePanel({
     Boolean(selectedCategory),
   );
   const query = selectedCategory ? filtered : all;
+  const cards = query.data?.filter((card) =>
+    [card.name, card.neighborhood, ...card.categories.map(({ name }) => name)].some(
+      (value) => value && normalizeSearch(value).includes(searchTerm),
+    ),
+  );
+
+  useEffect(() => {
+    const timeout = window.setTimeout(
+      () => setSearchTerm(normalizeSearch(search)),
+      250,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+
   const categories = new Map<string, string>();
   for (const card of all.data ?? []) {
     for (const item of card.categories) {
@@ -64,6 +90,15 @@ export default function ExplorePanel({
       <h2 className="trip-detail__panel-title" id="trip-explore-title">
         Explorar atrações
       </h2>
+      <label className="planning-cart__category">
+        Buscar atrações
+        <input
+          className="form-control"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </label>
       {itineraries.data &&
         (itineraries.data.content.length > 0 || itineraryPage > 0) && (
           <div className="planning-cart__filters">
@@ -157,23 +192,27 @@ export default function ExplorePanel({
         </ErrorState>
       )}
 
-      {query.data?.length === 0 && (
+      {cards?.length === 0 && (
         <div className="planning-cart__empty">
           <p role="status">Nenhuma atração encontrada.</p>
-          {selectedCategory && (
+          {(selectedCategory || search) && (
             <button
               className="form-button button-secondary"
               type="button"
-              onClick={() => setCategory('')}
+              onClick={() => {
+                setCategory('');
+                setSearch('');
+                setSearchTerm('');
+              }}
             >
               Limpar filtro
             </button>
           )}
         </div>
       )}
-      {Boolean(query.data?.length) && (
+      {Boolean(cards?.length) && (
         <ul className="planning-cart__places">
-          {query.data?.map((card) => (
+          {cards?.map((card) => (
             <li key={`${card.source}:${card.externalId}`}>
               <ExplorePlace card={card} onAdd={() => onAdd(card)} />
             </li>
@@ -191,12 +230,13 @@ function ExplorePlace({
   card: ExploreCard;
   onAdd: () => void;
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const categories = card.categories.flatMap(({ name }) =>
     name ? [name] : [],
   );
   const hours = card.openingHours.map((hours) => ({
     ...hours,
-    closesNextDay: false,
+    closesNextDay: hours.closesAt < hours.opensAt,
   }));
 
   return (
@@ -219,42 +259,23 @@ function ExplorePlace({
         <p className="planning-cart__muted">
           {card.neighborhood || 'Bairro não informado'}
         </p>
+        <p className="planning-cart__muted">
+          {hours.length > 0
+            ? `${formatTodayHours(hours)}${card.openingHoursEstimated ? ' (estimado)' : ''}`
+            : card.openingHoursDisplay || 'Horário de funcionamento não informado.'}
+        </p>
         {card.alreadyAdded && (
           <p className="planning-cart__added">Já adicionado à viagem</p>
         )}
 
-        <details className="planning-cart__place-details">
+        <details
+          className="planning-cart__place-details"
+          onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
+        >
           <summary aria-label={`Ver detalhes de ${card.name}`}>
             Ver detalhes
           </summary>
-          <p>
-            {card.estimatedDurationMinutes
-              ? `Visita estimada de ${formatDuration(card.estimatedDurationMinutes)}`
-              : 'Duração da visita não informada.'}
-          </p>
-          <p>Fonte das informações: Foursquare</p>
-          {hours.length > 0 ? (
-            <>
-              <p>
-                {card.openingHoursEstimated
-                  ? 'Horários estimados por tipo de estabelecimento'
-                  : 'Horários de funcionamento'}
-              </p>
-              <dl className="planning-cart__hours">
-                {formatWeekHours(hours).map(({ weekday, hours }) => (
-                  <div key={weekday}>
-                    <dt>{weekday}</dt>
-                    <dd>{hours}</dd>
-                  </div>
-                ))}
-              </dl>
-            </>
-          ) : (
-            <p>
-              {card.openingHoursDisplay ??
-                'Horário de funcionamento não informado.'}
-            </p>
-          )}
+          {detailsOpen && <ExternalPlaceDetails card={card} />}
         </details>
 
         <button
@@ -268,4 +289,23 @@ function ExplorePlace({
       </div>
     </article>
   );
+}
+
+function ExternalPlaceDetails({ card }: { card: ExploreCard }) {
+  const query = useExternalPlace(card.source, card.externalId);
+
+  if (query.isLoading) {
+    return <LoadingState>Carregando detalhes…</LoadingState>;
+  }
+  if (isPlaceRemovedError(query.error)) {
+    return <p role="status">Local indisponível.</p>;
+  }
+  if (query.isError) {
+    return (
+      <ErrorState onRetry={() => void query.refetch()}>
+        Não foi possível carregar os detalhes deste local.
+      </ErrorState>
+    );
+  }
+  return query.data && <PlaceDetails compact place={query.data} />;
 }

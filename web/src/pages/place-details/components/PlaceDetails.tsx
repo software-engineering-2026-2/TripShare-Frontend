@@ -1,9 +1,9 @@
 import PlacePhoto from '../../../components/place-photo/PlacePhoto';
 import JourneyArt from '../../../components/journey-art/JourneyArt';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type {
   Coordinates,
-  Place,
+  PlaceDetail,
 } from '../../../resources/api/places/contract';
 import { CATEGORY_LABELS } from '../../../resources/api/places/placeFormat';
 import {
@@ -11,9 +11,11 @@ import {
   formatDuration,
   formatWeekHours,
 } from '../../../resources/api/places/placeDetailsFormat';
+import '../styles.css';
 
 interface PlaceDetailsProps {
-  place: Place;
+  place: PlaceDetail;
+  compact?: boolean;
 }
 
 const NOT_INFORMED = 'Não informado';
@@ -81,25 +83,34 @@ function PlaceMap({ name, coordinates }: PlaceMapProps) {
   );
 }
 
-export default function PlaceDetails({ place }: PlaceDetailsProps) {
+export default function PlaceDetails({
+  place,
+  compact = false,
+}: PlaceDetailsProps) {
+  const headingId = useId();
+  const Heading = compact ? 'h4' : 'h1';
+  const SectionHeading = compact ? 'h5' : 'h2';
   const hasOpeningHours = place.openingHours.length > 0;
+  const categories = place.categories.length
+    ? place.categories.map((category) => CATEGORY_LABELS[category])
+    : [place.category || 'Categoria não informada'];
 
   return (
     <article
-      className="place-details card-surface"
-      aria-labelledby="place-name"
+      className={`place-details card-surface${compact ? ' place-details--compact' : ''}`}
+      aria-labelledby={headingId}
     >
       <header className="place-details__header">
         <ul className="place-details__categories" aria-label="Categorias">
-          {place.categories.map((category) => (
+          {categories.map((category) => (
             <li className="place-details__category" key={category}>
-              {CATEGORY_LABELS[category]}
+              {category}
             </li>
           ))}
         </ul>
-        <h1 className="place-details__name" id="place-name">
+        <Heading className="place-details__name" id={headingId}>
           {place.name}
-        </h1>
+        </Heading>
       </header>
 
       <PlacePhoto
@@ -115,7 +126,9 @@ export default function PlaceDetails({ place }: PlaceDetailsProps) {
       />
 
       <section className="place-details__section">
-        <h2 className="place-details__section-title">Descrição</h2>
+        <SectionHeading className="place-details__section-title">
+          Descrição
+        </SectionHeading>
         <p
           className={
             place.description
@@ -128,7 +141,9 @@ export default function PlaceDetails({ place }: PlaceDetailsProps) {
       </section>
 
       <section className="place-details__section">
-        <h2 className="place-details__section-title">Localização</h2>
+        <SectionHeading className="place-details__section-title">
+          Localização
+        </SectionHeading>
         <dl className="place-details__info-list">
           <InfoRow label="Bairro" value={place.neighborhood} />
         </dl>
@@ -136,7 +151,9 @@ export default function PlaceDetails({ place }: PlaceDetailsProps) {
       </section>
 
       <section className="place-details__section">
-        <h2 className="place-details__section-title">Informações</h2>
+        <SectionHeading className="place-details__section-title">
+          Informações
+        </SectionHeading>
         <dl className="place-details__info-list">
           <InfoRow label="Endereço" value={place.address} />
           <InfoRow
@@ -156,9 +173,14 @@ export default function PlaceDetails({ place }: PlaceDetailsProps) {
       </section>
 
       <section className="place-details__section">
-        <h2 className="place-details__section-title">
+        <SectionHeading className="place-details__section-title">
           Horário de funcionamento
-        </h2>
+        </SectionHeading>
+        {place.openingHoursEstimated && (
+          <p className="place-details__text">
+            Horários estimados por tipo de estabelecimento.
+          </p>
+        )}
         {hasOpeningHours ? (
           <dl className="place-details__info-list">
             {formatWeekHours(place.openingHours).map(({ weekday, hours }) => (
