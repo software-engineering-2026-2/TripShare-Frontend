@@ -7,7 +7,7 @@ import {
   LoadingState,
 } from '../../components/request-state/RequestState';
 import { useState } from 'react';
-import { USE_MOCKS } from '../../commons/config/env';
+import { destinationSaveKey } from '../../resources/api/destinations/queries';
 import DeleteTripDialog from './components/DeleteTripDialog';
 import TripForm from './components/TripForm';
 import TripList from './components/TripList';
@@ -25,9 +25,12 @@ import './styles.css';
 import JourneyArt from '../../components/journey-art/JourneyArt';
 
 export default function MyTripsPage() {
-  const { data: trips, isLoading, isError, refetch } = useTrips();
+  const [page, setPage] = useState(0);
+  const { data: tripsPage, isLoading, isError, refetch } = useTrips(page);
   const tripsActions = useTripActions();
   const isSavingTrip = useIsMutating({ mutationKey: tripQueryKeys.save }) > 0;
+  const isSavingDestination =
+    useIsMutating({ mutationKey: destinationSaveKey }) > 0;
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deletingTrip, setDeletingTrip] = useState<Trip | null>(null);
@@ -69,6 +72,9 @@ export default function MyTripsPage() {
     if (!deletingTrip) return;
     await tripsActions.remove(deletingTrip.id);
     setDeletingTrip(null);
+    if (tripsPage?.last && tripsPage.content.length === 1 && page > 0) {
+      setPage(page - 1);
+    }
   }
 
   return (
@@ -92,18 +98,13 @@ export default function MyTripsPage() {
 
       <div className="my-trips__collection-heading">
         <h2>Seus planos de viagem</h2>
-        {trips && (
+        {tripsPage && (
           <span>
-            {trips.length} {trips.length === 1 ? 'viagem' : 'viagens'}
+            {tripsPage.totalElements}{' '}
+            {tripsPage.totalElements === 1 ? 'viagem' : 'viagens'}
           </span>
         )}
       </div>
-
-      {!USE_MOCKS && (
-        <p className="my-trips__subtitle">
-          Aqui aparecem as viagens criadas ou editadas nesta sessão da página.
-        </p>
-      )}
 
       {isLoading && <LoadingState>Carregando viagens...</LoadingState>}
       {isError && (
@@ -112,21 +113,46 @@ export default function MyTripsPage() {
         </ErrorState>
       )}
 
-      {trips && (
+      {tripsPage && (page === 0 || tripsPage.content.length > 0) && (
         <TripList
-          trips={trips}
+          trips={tripsPage.content}
           onNewTrip={openNewTripForm}
           onEditTrip={openEditTripForm}
           onDeleteTrip={openDeleteDialog}
-          sessionOnly={!USE_MOCKS}
         />
+      )}
+
+      {tripsPage && (page > 0 || !tripsPage.last) && (
+        <nav className="my-trips__pagination" aria-label="Paginação de viagens">
+          <button
+            className="form-button button-secondary"
+            type="button"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            Anterior
+          </button>
+          <span aria-live="polite">
+            {tripsPage.content.length
+              ? `Página ${page + 1} de ${tripsPage.totalPages}`
+              : 'Página sem viagens'}
+          </span>
+          <button
+            className="form-button button-secondary"
+            type="button"
+            disabled={tripsPage.last}
+            onClick={() => setPage(page + 1)}
+          >
+            Próxima
+          </button>
+        </nav>
       )}
 
       {isFormOpen && (
         <Modal
           titleId="trip-form-title"
           onClose={closeForm}
-          allowClose={!isSavingTrip}
+          allowClose={!isSavingTrip && !isSavingDestination}
         >
           <h2 className="my-trips__modal-title" id="trip-form-title">
             {editingTrip ? 'Editar viagem' : 'Criar nova viagem'}

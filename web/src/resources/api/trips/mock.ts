@@ -8,6 +8,7 @@ import type {
   TripActivity,
   ItineraryImpact,
   TripDeletionPreview,
+  TripsPage,
   UpdateTripInput,
 } from './contract';
 
@@ -19,6 +20,7 @@ const trips: Trip[] = [
     startDate: '2027-01-10',
     endDate: '2027-01-20',
     durationDays: 11,
+    destination: null,
   },
   {
     id: '2',
@@ -27,6 +29,7 @@ const trips: Trip[] = [
     startDate: '2027-07-01',
     endDate: '2027-07-15',
     durationDays: 15,
+    destination: null,
   },
 ];
 
@@ -115,9 +118,20 @@ function tripNotFound() {
   return new ApiError(404, { status: 404, message: 'Trip not found' });
 }
 
-export async function mockGetTrips(): Promise<Trip[]> {
+export async function mockGetTrips(
+  page: number,
+  size: number,
+): Promise<TripsPage> {
   await wait(500);
-  return [...trips];
+  const totalPages = Math.ceil(trips.length / size);
+  return {
+    content: trips.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    totalElements: trips.length,
+    totalPages,
+    last: page + 1 >= totalPages,
+  };
 }
 
 export async function mockGetTrip(id: string): Promise<Trip> {
@@ -160,6 +174,7 @@ export async function mockCreateTrip(input: CreateTripInput): Promise<Trip> {
     startDate: input.startDate,
     endDate: input.endDate,
     durationDays: getTripDays(input.startDate, input.endDate),
+    destination: null,
   };
   trips.push(trip);
   return trip;
@@ -208,6 +223,7 @@ export async function mockUpdateTrip(
     startDate,
     endDate,
     durationDays: getTripDays(startDate, endDate),
+    destination: current.destination,
   };
   return trips[index];
 }

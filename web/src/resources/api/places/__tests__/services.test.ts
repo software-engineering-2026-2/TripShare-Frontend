@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPlace, getPlaces, toPlace } from '../services';
-import type { PlaceResponse } from '../contract';
+import { getExternalPlace, getPlace, getPlaces, toPlace } from '../services';
+import type { PlaceDetailResponse, PlaceResponse } from '../contract';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_USE_MOCKS', 'false');
@@ -20,6 +20,27 @@ const response: PlaceResponse = {
   countryCode: 'BR',
   latitude: -22.8944,
   longitude: -43.1795,
+};
+
+const detail: PlaceDetailResponse = {
+  placeId: response.id,
+  source: 'FOURSQUARE',
+  externalId: 'museum-1',
+  name: response.name,
+  category: 'Museum',
+  placeType: 'MUSEUM',
+  description: response.description,
+  address: response.address,
+  neighborhood: 'Centro',
+  region: response.region,
+  countryCode: response.countryCode,
+  latitude: response.latitude,
+  longitude: response.longitude,
+  openingHours: [{ weekday: 2, opensAt: '22:00', closesAt: '01:30:00' }],
+  openingHoursEstimated: false,
+  estimatedDurationMinutes: 90,
+  priceLevel: 2,
+  photoUrl: 'https://example.test/museum.jpg',
 };
 
 const fetchMock = vi.fn();
@@ -93,8 +114,49 @@ describe('catálogo de lugares', () => {
     );
   });
 
-  it('não chama GET /places/{id} enquanto o endpoint estiver pendente', async () => {
-    await expect(getPlace(response.id)).resolves.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+  it('consulta os detalhes de um local catalogado e preserva horários noturnos', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(detail), { status: 200 }));
+    const { signal } = new AbortController();
+
+    await expect(getPlace(response.id, signal)).resolves.toMatchObject({
+      id: response.id,
+      categories: ['MUSEUM'],
+      neighborhood: detail.neighborhood,
+      photo: { url: detail.photoUrl },
+      openingHours: [{ ...detail.openingHours[0], closesNextDay: true }],
+      cost: 'Nível 2 de 4',
+      source: 'Foursquare',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://api.test/places/${response.id}`,
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer firebase-id-token' },
+      }),
+    );
+  });
+
+  it('consulta detalhes externos de um local que ainda não foi catalogado', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      ...detail,
+      placeId: null,
+      openingHoursEstimated: true,
+      estimatedDurationMinutes: null,
+      priceLevel: null,
+    }), { status: 200 }));
+
+    await expect(getExternalPlace('FOURSQUARE', 'museum-1')).resolves.toMatchObject({
+      id: null,
+      openingHoursEstimated: true,
+      estimatedDurationMinutes: null,
+      cost: null,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/places/external/FOURSQUARE/museum-1',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer firebase-id-token' },
+      }),
+    );
   });
 });

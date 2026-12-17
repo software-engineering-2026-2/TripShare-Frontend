@@ -26,6 +26,7 @@ const response = {
   startDate: '2027-07-01',
   endDate: '2027-07-15',
   durationDays: 15,
+  destination: null,
   createdAt: '2026-11-03T12:00:00Z',
   updatedAt: '2026-11-03T12:00:00Z',
 };
@@ -52,12 +53,56 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('contrato de viagens', () => {
-  it('não envia chamadas para as operações pendentes em modo real', async () => {
-    await expect(getTrips()).resolves.toEqual([]);
-    await expect(getTrip('trip-1')).resolves.toBeNull();
+  it('mantém as atividades de demonstração isoladas do modo real', async () => {
     await expect(getTripActivities('trip-1')).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(getIdTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('consulta a página e preserva seus metadados e o destino da viagem', async () => {
+    const destination = {
+      id: 'destination-1',
+      name: 'Lisboa',
+      municipality: 'Lisboa',
+      region: null,
+      countryCode: 'PT',
+    };
+    const page = {
+      content: [{ ...response, destination }],
+      page: 2,
+      size: 20,
+      totalElements: 41,
+      totalPages: 3,
+      last: true,
+    };
+    const { signal } = new AbortController();
+    respond(200, page);
+    await expect(getTrips(2, 20, signal)).resolves.toMatchObject({
+      ...page,
+      content: [{ id: response.id, destination }],
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/trips?page=2&size=20',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer firebase-id-token' },
+        signal,
+      }),
+    );
+  });
+
+  it('consulta o detalhe diretamente e propaga acesso negado', async () => {
+    respond(200, response);
+    await expect(getTrip('trip/id')).resolves.toMatchObject({
+      id: response.id,
+      destination: null,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/trips/trip%2Fid',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    respond(403);
+    await expect(getTrip('trip/id')).rejects.toMatchObject({ status: 403 });
   });
 
   it('envia a criação com Bearer e período, preservando a origem nula da resposta', async () => {
@@ -69,6 +114,7 @@ describe('contrato de viagens', () => {
       startDate: '2027-07-01',
       endDate: '2027-07-15',
       durationDays: 15,
+      destination: null,
     });
 
     const [url, options] = fetchMock.mock.calls[0];

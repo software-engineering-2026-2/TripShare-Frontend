@@ -10,37 +10,26 @@ import {
   getTrips,
   updateTrip,
 } from './services';
-import type { CreateTripInput, Trip, UpdateTripInput } from './contract';
+import type { CreateTripInput, UpdateTripInput } from './contract';
 import { isTripAccessError } from './tripAccessError';
 import { tripQueryKeys } from './tripQueryKeys';
 
-function useTripList<T = Trip[]>(select?: (trips: Trip[]) => T) {
+export function useTrips(page = 0, size = 20) {
   const { uid } = useSession();
   return useQuery({
-    queryKey: tripQueryKeys.list(uid),
-    queryFn: getTrips,
-    enabled: USE_MOCKS,
-    initialData: USE_MOCKS ? undefined : [],
-    gcTime: USE_MOCKS ? undefined : Infinity,
-    select,
+    queryKey: tripQueryKeys.page(uid, page, size),
+    queryFn: ({ signal }) => getTrips(page, size, signal),
+    enabled: USE_MOCKS || Boolean(uid),
   });
-}
-
-export function useTrips() {
-  return useTripList();
 }
 
 export function useTrip(id: string) {
   const { uid } = useSession();
-  const fromList = useTripList(
-    (trips) => trips.find((trip) => trip.id === id) ?? null,
-  );
-  const mock = useQuery({
+  return useQuery({
     queryKey: tripQueryKeys.detail(uid, id),
-    queryFn: () => getTrip(id),
-    enabled: USE_MOCKS && Boolean(id),
+    queryFn: ({ signal }) => getTrip(id, signal),
+    enabled: Boolean(id) && (USE_MOCKS || Boolean(uid)),
   });
-  return USE_MOCKS ? mock : fromList;
 }
 
 export function useTripActivities(tripId: string) {
@@ -52,59 +41,40 @@ export function useTripActivities(tripId: string) {
   });
 }
 
-function useSessionTrips() {
+function useTripsCache() {
   const client = useQueryClient();
   const { uid } = useSession();
   const listKey = tripQueryKeys.list(uid);
 
-  function upsert(trip: Trip) {
-    client.setQueryData<Trip[]>(listKey, (previous = []) =>
-      previous.some(({ id }) => trip.id === id)
-        ? previous.map((item) => (item.id === trip.id ? trip : item))
-        : [...previous, trip],
-    );
+  async function refreshList() {
+    await client.cancelQueries({ queryKey: listKey });
+    await client.invalidateQueries({ queryKey: listKey });
   }
 
-  function remove(id: string) {
-    client.setQueryData<Trip[]>(listKey, (previous = []) =>
-      previous.filter((trip) => trip.id !== id),
-    );
+  function onAccessError(error: unknown) {
+    if (isTripAccessError(error)) void refreshList();
   }
 
-  function onAccessError(error: unknown, id: string) {
-    if (!isTripAccessError(error)) return;
-    if (USE_MOCKS)
-      void client.invalidateQueries({ queryKey: listKey, exact: true });
-    else remove(id);
-  }
-
-  return { client, uid, listKey, upsert, remove, onAccessError };
+  return { client, uid, refreshList, onAccessError };
 }
 
 export function useTripActions() {
-  const { client, uid, listKey, upsert, remove, onAccessError } =
-    useSessionTrips();
-
-  function refreshList() {
-    void client.invalidateQueries({ queryKey: listKey, exact: true });
-  }
+  const { client, uid, refreshList, onAccessError } = useTripsCache();
 
   async function create(input: CreateTripInput) {
-    const trip = await createTrip(input);
-    if (USE_MOCKS) refreshList();
-    else upsert(trip);
+    await createTrip(input);
+    void refreshList();
   }
 
   async function update(id: string, input: UpdateTripInput) {
     try {
       const trip = await updateTrip(id, input);
-      if (USE_MOCKS) refreshList();
-      else upsert(trip);
+      void refreshList();
       void client.invalidateQueries({
         queryKey: tripQueryKeys.detail(uid, trip.id),
       });
     } catch (error) {
-      onAccessError(error, id);
+      onAccessError(error);
       throw error;
     }
   }
@@ -112,11 +82,10 @@ export function useTripActions() {
   async function removeTrip(id: string) {
     try {
       await deleteTrip(id);
-      if (USE_MOCKS) refreshList();
-      else remove(id);
+      void refreshList();
       client.removeQueries({ queryKey: tripQueryKeys.detail(uid, id) });
     } catch (error) {
-      onAccessError(error, id);
+      onAccessError(error);
       throw error;
     }
   }
@@ -127,7 +96,7 @@ export function useTripActions() {
 const PREVIEW_SIZE = 20;
 
 export function useTripDeletionPreview(id: string | undefined, page: number) {
-  const { uid, onAccessError } = useSessionTrips();
+  const { uid, onAccessError } = useTripsCache();
   return useQuery({
     queryKey: [
       ...tripQueryKeys.detail(uid, id),
@@ -140,7 +109,7 @@ export function useTripDeletionPreview(id: string | undefined, page: number) {
       try {
         return await getTripDeletionPreview(id, page, PREVIEW_SIZE, signal);
       } catch (error) {
-        onAccessError(error, id);
+        onAccessError(error);
         throw error;
       }
     },

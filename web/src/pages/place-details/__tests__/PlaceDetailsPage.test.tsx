@@ -11,6 +11,9 @@ import PlaceDetailsPage from '..';
 vi.mock('../../../resources/api/places/services', () => ({
   getPlace: vi.fn(),
 }));
+vi.mock('../../../providers/session', () => ({
+  useSession: () => ({ uid: 'user-1' }),
+}));
 
 const getPlaceMock = vi.mocked(getPlace);
 
@@ -20,7 +23,7 @@ afterEach(() => {
 });
 
 const place: Place = {
-  id: '1',
+  id: '30000000-0000-0000-0000-000000000001',
   name: 'Cristo Redentor',
   categories: ['LANDMARK'],
   neighborhood: 'Cosme Velho',
@@ -36,7 +39,7 @@ function renderPage(state?: unknown) {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[{ pathname: '/locais/1', state }]}>
+      <MemoryRouter initialEntries={[{ pathname: `/locais/${place.id}`, state }]}>
         <Routes>
           <Route path="/locais/:placeId" element={<PlaceDetailsPage />} />
         </Routes>
@@ -55,11 +58,11 @@ describe('PlaceDetailsPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Cristo Redentor' }),
     ).toBeInTheDocument();
-    expect(getPlaceMock).toHaveBeenCalledWith('1');
+    expect(getPlaceMock).toHaveBeenCalledWith(place.id, expect.any(AbortSignal));
   });
 
   it('informa local removido do catálogo sem oferecer nova tentativa', async () => {
-    getPlaceMock.mockRejectedValue(new ApiError(404, null));
+    getPlaceMock.mockRejectedValue(new ApiError(404, { message: 'Place not found' }));
 
     renderPage({
       savedActivity: { name: 'Visita ao Cristo', notes: 'Ir cedo' },
@@ -86,6 +89,17 @@ describe('PlaceDetailsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('diferencia perfil ausente de local removido', async () => {
+    getPlaceMock.mockRejectedValue(new ApiError(404, { message: 'User profile not found' }));
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os detalhes deste local.',
+    );
+    expect(screen.queryByRole('heading', { name: 'Local indisponível' })).not.toBeInTheDocument();
+  });
+
   it('permite tentar de novo quando a falha não é de local removido', async () => {
     getPlaceMock.mockRejectedValue(new ApiError(500, null));
 
@@ -106,4 +120,4 @@ describe('PlaceDetailsPage', () => {
   });
 });
 
-vi.mock('../../../commons/config/env', () => ({ USE_MOCKS: true }));
+vi.mock('../../../commons/config/env', () => ({ USE_MOCKS: false }));

@@ -15,6 +15,7 @@ const trip = {
   startDate: '2027-01-10',
   endDate: '2027-01-20',
   durationDays: 11,
+  destination: null,
 };
 
 const forbidden = new ApiError(403, {

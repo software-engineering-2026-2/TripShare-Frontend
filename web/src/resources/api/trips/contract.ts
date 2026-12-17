@@ -1,6 +1,6 @@
 import type { ApiPage } from '../../client/http';
+import type { Destination } from '../destinations/contract';
 
-// Contrato v2.0: a viagem tem nome, origem e período obrigatório; as paradas são itinerários.
 export interface Trip {
   id: string;
   name: string;
@@ -8,13 +8,17 @@ export interface Trip {
   startDate: string;
   endDate: string;
   durationDays: number;
+  destination: Destination | null;
 }
+
+export type TripsPage = ApiPage<Trip>;
 
 export interface CreateTripInput {
   name: string;
   origin?: string | null;
   startDate: string;
   endDate: string;
+  destinationId?: string | null;
 }
 
 // Campos ausentes ou null preservam o valor atual; origin vazio remove a origem.
@@ -23,6 +27,7 @@ export type UpdateTripInput = Partial<{
   origin: string | null;
   startDate: string | null;
   endDate: string | null;
+  destinationId: string | null;
 }>;
 
 // Itinerário (parada) removido junto com a viagem.
@@ -58,14 +63,8 @@ export interface TripActivities {
   activities: TripActivity[];
 }
 
-export interface TripResponse {
-  id: string;
+export interface TripResponse extends Trip {
   userId: string;
-  name: string;
-  origin: string | null;
-  startDate: string;
-  endDate: string;
-  durationDays: number;
   createdAt: string;
   updatedAt: string;
 }

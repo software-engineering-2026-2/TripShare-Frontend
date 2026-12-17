@@ -19,8 +19,6 @@ import {
   isPlaceRemovedError,
   usePlace,
 } from '../../resources/api/places/usePlace';
-import { usePlaces } from '../../resources/api/places/usePlaces';
-import './styles.css';
 
 interface PlaceDetailsLocationState {
   savedActivity?: SavedActivity;
@@ -35,18 +33,9 @@ export default function PlaceDetailsPage() {
   const { savedActivity } =
     (location.state as PlaceDetailsLocationState | null) ?? {};
 
-  // TODO(backend): GET /places/{id} para abrir detalhes fora do contexto de uma viagem.
-  const catalogTripId =
-    tripId && isUuid(tripId) && isUuid(placeId) ? tripId : undefined;
-  const catalog = usePlaces(USE_MOCKS ? undefined : catalogTripId, page);
-  const demo = usePlace(placeId);
-  const query = USE_MOCKS ? demo : catalog;
-  const canLoad = USE_MOCKS || Boolean(catalogTripId);
-  const place = USE_MOCKS
-    ? demo.data
-    : catalog.data?.content.find(({ id }) => id === placeId);
-  const isRemoved = USE_MOCKS && isPlaceRemovedError(demo.error);
-  const isUnavailable = !canLoad || isRemoved || (query.isSuccess && !place);
+  const canLoad = USE_MOCKS ? Boolean(placeId) : isUuid(placeId);
+  const query = usePlace(placeId, canLoad);
+  const isRemoved = isPlaceRemovedError(query.error);
   const back =
     tripId && (USE_MOCKS || isUuid(tripId))
       ? routes.tripPlaces(tripId, page)
@@ -65,15 +54,11 @@ export default function PlaceDetailsPage() {
         <LoadingState>Carregando local...</LoadingState>
       )}
 
-      {isUnavailable && (
+      {(!canLoad || isRemoved) && (
         <PlaceUnavailable
           savedActivity={savedActivity}
           message={
-            isRemoved
-              ? undefined
-              : !canLoad
-                ? 'Abra o local pelo catálogo de uma viagem para ver os detalhes.'
-                : 'O local não está nesta página do catálogo. Volte à lista para encontrá-lo.'
+            canLoad ? undefined : 'O identificador deste local é inválido.'
           }
         />
       )}
@@ -84,7 +69,7 @@ export default function PlaceDetailsPage() {
         </ErrorState>
       )}
 
-      {place && <PlaceDetails place={place} />}
+      {query.data && !isRemoved && <PlaceDetails place={query.data} />}
     </ContentPage>
   );
 }

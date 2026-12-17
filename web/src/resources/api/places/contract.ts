@@ -30,6 +30,8 @@ export interface Place {
   photo: PlacePhoto | null;
   // Lista vazia significa horário desconhecido, não local fechado.
   openingHours: OpeningHours[];
+  openingHoursEstimated?: boolean;
+  category?: string | null;
   // Campos usados na tela de detalhes (RF-08); a lista de cards não depende deles.
   description?: string | null;
   coordinates?: Coordinates | null;
@@ -42,6 +44,29 @@ export interface Place {
 }
 
 export type PlacesPage = ApiPage<Place>;
+
+export type PlaceDetail = Omit<Place, 'id'> & { id: string | null };
+
+export interface PlaceDetailResponse {
+  placeId: string | null;
+  source: string;
+  externalId: string | null;
+  name: string;
+  category: string | null;
+  placeType: string | null;
+  description: string | null;
+  address: string | null;
+  neighborhood: string | null;
+  region: string | null;
+  countryCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  openingHours: Omit<OpeningHours, 'closesNextDay'>[];
+  openingHoursEstimated: boolean;
+  estimatedDurationMinutes: number | null;
+  priceLevel: number | null;
+  photoUrl: string | null;
+}
 
 // DTO de GET /trips/{id}/places. Dados extras dos mocks pertencem a Place.
 export interface PlaceResponse {

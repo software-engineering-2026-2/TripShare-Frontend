@@ -10,7 +10,15 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import { appRoutes } from '..';
 import { routes } from '../paths';
 import SessionProvider from '../../providers/SessionProvider';
@@ -62,7 +70,7 @@ const profile = {
   status: 'ACTIVE',
 };
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: Mock<(url: string, options?: RequestInit) => Promise<Response>>;
 
 function respond(status: number, body: unknown = {}) {
   return new Response(JSON.stringify(body), { status });
@@ -117,7 +125,21 @@ beforeEach(() => {
   }
   signOut.mockImplementation(async () => setUser(null));
   fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+    if (url.includes('/trips?') && options?.method === 'GET') {
+      return Promise.resolve(
+        respond(200, {
+          content: [],
+          page: 0,
+          size: 20,
+          totalElements: 0,
+          totalPages: 0,
+          last: true,
+        }),
+      );
+    }
+    return fetchMock(url, options);
+  });
 });
 
 afterEach(() => {
@@ -257,14 +279,16 @@ describe('fluxo integrado de cadastro e sessão', () => {
       const [, options] = fetchMock.mock.calls.find(([url]) =>
         String(url).endsWith('/auth/register'),
       )!;
-      expect(JSON.parse(options.body)).toEqual({
+      expect(JSON.parse(String(options?.body))).toEqual({
         username: 'ana',
         name: 'Ana Silva',
         uuid: firebaseUser.uid,
         termsOfUseVersion: '1.0',
         privacyPolicyVersion: '1.0',
       });
-      expect(options.headers.Authorization).toBe('Bearer id-token-ana');
+      expect(new Headers(options?.headers).get('Authorization')).toBe(
+        'Bearer id-token-ana',
+      );
     },
   );
 

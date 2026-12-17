@@ -32,6 +32,7 @@ const trip: Trip = {
   startDate: '2027-01-10',
   endDate: '2027-01-20',
   durationDays: 11,
+  destination: null,
 };
 
 function renderEditForm(onSubmit = vi.fn().mockResolvedValue(undefined)) {

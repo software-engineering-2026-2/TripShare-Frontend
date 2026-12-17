@@ -163,6 +163,23 @@
   border-radius: 12px;
   font-size: 0.85rem;
 }
+.place-details.place-details--compact {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.place-details--compact .place-details__header {
+  align-self: start;
+}
+.place-details--compact .place-details__name,
+.place-details--compact .place-details__section-title {
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+.place-details--compact .place-details__photo {
+  height: 9rem;
+  border-radius: var(--radius-control);
+}
 @media (max-width: 760px) {
   .place-details {
     display: flex;
