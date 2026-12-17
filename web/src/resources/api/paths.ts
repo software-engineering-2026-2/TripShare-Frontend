@@ -43,6 +43,8 @@ export const apiRoutes = {
       `${cartItem(id, itemId)}/time-constraint`,
     days,
     day,
+    generate: (id: string) => `${trip(id)}/generate`,
+    generateDay: (id: string, dayId: string) => `${day(id, dayId)}/generate`,
     dayActivities: (id: string, dayId: string) =>
       `${day(id, dayId)}/activities`,
     itineraries,

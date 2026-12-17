@@ -82,3 +82,33 @@ export interface SaveTripDaysInput {
   returnToCartActivityIds?: string[];
   confirmation?: string;
 }
+
+export interface GenerateTripInput {
+  revision: number;
+  confirmReplacement?: boolean;
+}
+
+export interface GenerateTripDayInput extends GenerateTripInput {
+  departureTime?: string;
+  returnTime?: string;
+}
+
+export interface GeneratedItinerary {
+  revision: number;
+  days: TripDay[];
+  totals: {
+    dayId: string;
+    visitMinutes: number;
+    travelMinutes: number;
+    pendingEstimates: number;
+  }[];
+  alerts: {
+    code:
+      | 'OUTSIDE_DAY_WINDOW'
+      | 'CONSTRAINT_VIOLATED'
+      | 'ESTIMATE_PENDING'
+      | 'NOT_SCHEDULED';
+    dayId: string;
+    itemName: string;
+  }[];
+}

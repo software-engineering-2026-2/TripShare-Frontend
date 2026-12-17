@@ -30,6 +30,7 @@ import {
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 import { ApiError } from '../../../resources/client/http';
 import DayWarnings from './DayWarnings';
+import GenerateItineraryDialog from './GenerateItineraryDialog';
 import TripDayEditor from './TripDayEditor';
 import TripItineraries from './TripItineraries';
 import '../schedule.css';
@@ -42,6 +43,10 @@ interface Props {
 
 export default function TripSchedule({ tripId, startDate, endDate }: Props) {
   const [selectedId, setSelectedId] = useState('');
+  const [generation, setGeneration] = useState<{
+    revision: number;
+    day: TripDayResponse['day'] | null;
+  } | null>(null);
   const query = useTripDays(tripId);
   const days = query.data?.days ?? [];
   const activeId = days.find(({ id }) => id === selectedId)?.id ?? days[0]?.id;
@@ -52,9 +57,22 @@ export default function TripSchedule({ tripId, startDate, endDate }: Props) {
         className="trip-detail__panel trip-schedule__section"
         aria-labelledby="trip-days-title"
       >
-        <h2 className="trip-detail__panel-title" id="trip-days-title">
-          Roteiro diário
-        </h2>
+        <div className="trip-schedule__header">
+          <h2 className="trip-detail__panel-title" id="trip-days-title">
+            Roteiro diário
+          </h2>
+          {query.data && days.length > 0 && (
+            <button
+              className="form-button button-secondary"
+              type="button"
+              onClick={() =>
+                setGeneration({ revision: query.data.revision, day: null })
+              }
+            >
+              Gerar roteiros da viagem
+            </button>
+          )}
+        </div>
         {query.isPending && (
           <LoadingState>Carregando dias da viagem...</LoadingState>
         )}
@@ -86,10 +104,19 @@ export default function TripSchedule({ tripId, startDate, endDate }: Props) {
               tripId={tripId}
               dayId={activeId}
               days={days}
+              onGenerate={setGeneration}
             />
           </>
         )}
       </section>
+      {generation && (
+        <GenerateItineraryDialog
+          tripId={tripId}
+          revision={generation.revision}
+          day={generation.day}
+          onClose={() => setGeneration(null)}
+        />
+      )}
       <TripItineraries
         tripId={tripId}
         startDate={startDate}
@@ -103,10 +130,12 @@ function SelectedDay({
   tripId,
   dayId,
   days,
+  onGenerate,
 }: {
   tripId: string;
   dayId: string;
   days: TripDaySummary[];
+  onGenerate: (source: TripDayResponse) => void;
 }) {
   const { uid } = useSession();
   const client = useQueryClient();
@@ -145,6 +174,13 @@ function SelectedDay({
       <div className="trip-schedule__header">
         <h3>{formatTripPeriod(day.date, day.date)}</h3>
         <div className="trip-schedule__actions">
+          <button
+            className="form-button button-secondary"
+            type="button"
+            onClick={() => onGenerate(query.data)}
+          >
+            Gerar roteiro do dia
+          </button>
           <button
             className="form-button button-primary"
             type="button"
