@@ -54,18 +54,25 @@ export default function TripItineraries({
       aria-labelledby="trip-itineraries-title"
     >
       <header className="trip-schedule__header">
-        <h2 className="trip-detail__panel-title" id="trip-itineraries-title">
-          Paradas da viagem
-        </h2>
+        <div>
+          <p className="planning-step-label">Opcional</p>
+          <h2 className="trip-detail__panel-title" id="trip-itineraries-title">
+            Paradas da viagem
+          </h2>
+          <p className="trip-detail__panel-subtitle">
+            Vai passar por mais de um destino? Cadastre paradas para filtrar as
+            atrações de cada lugar na etapa 1.
+          </p>
+        </div>
         <button
-          className="form-button button-primary"
+          className="form-button button-secondary"
           type="button"
           onClick={() => setDialog({ type: 'create' })}
         >
           Adicionar parada
         </button>
       </header>
-      {query.isPending && <LoadingState>Carregando paradas...</LoadingState>}
+      {query.isPending && <LoadingState>Carregando paradas…</LoadingState>}
       {query.isError && (
         <ErrorState onRetry={() => void query.refetch()}>
           Não foi possível carregar as paradas.
@@ -212,7 +219,7 @@ function ItineraryDialog({
             : 'Adicionar parada'}
       </h2>
       {dialog.type !== 'create' && query.isPending && (
-        <LoadingState>Carregando parada...</LoadingState>
+        <LoadingState>Carregando parada…</LoadingState>
       )}
       {query.isError && (
         <ErrorState onRetry={() => void query.refetch()}>
@@ -254,7 +261,7 @@ function ItineraryDialog({
               type="button"
               onClick={() => deletion.mutate(dialog.id)}
               pending={deletion.isPending}
-              pendingLabel="Excluindo..."
+              pendingLabel="Excluindo…"
             >
               Excluir parada
             </ActionButton>
@@ -320,6 +327,7 @@ function ItineraryForm({
         <input
           className="form-control"
           value={name}
+          placeholder="Ex.: Rio de Janeiro…"
           onChange={(event) => setName(event.target.value)}
           required
           maxLength={120}
@@ -332,6 +340,7 @@ function ItineraryForm({
         <textarea
           className="form-control"
           value={description}
+          placeholder="Ex.: Hospedagem em Copacabana e passeios pela Zona Sul…"
           onChange={(event) => setDescription(event.target.value)}
           disabled={isSaving}
         />
@@ -389,7 +398,7 @@ function ItineraryForm({
           className="form-button button-primary"
           type="submit"
           pending={isSaving}
-          pendingLabel="Salvando..."
+          pendingLabel="Salvando…"
           disabled={destinationPending}
         >
           Salvar parada

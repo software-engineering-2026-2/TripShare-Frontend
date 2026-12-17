@@ -98,32 +98,6 @@
   object-fit: cover;
 }
 
-.planning-cart__photo-placeholder {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  color: var(--color-text);
-  background: var(--color-sun);
-}
-
-.planning-cart__photo-placeholder .journey-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.45;
-}
-
-.planning-cart__photo-placeholder span {
-  position: relative;
-  padding: 0.1rem 0.4rem;
-  background: var(--color-sun);
-  border-radius: var(--radius-control);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
 .planning-cart__place-details summary {
   display: list-item;
   align-content: center;
@@ -213,4 +187,19 @@
 .planning-cart__notice ul {
   margin: 0.35rem 0 0;
   padding-inline-start: 1.25rem;
+}
+
+.planning-cart__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.planning-cart__next p {
+  margin: 0;
+  color: var(--color-text-muted);
 }

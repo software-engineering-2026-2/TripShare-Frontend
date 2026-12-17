@@ -19,8 +19,10 @@ import { ApiError, getApiMessage } from '../../../resources/client/http';
 interface Props {
   tripId: string;
   revision: number;
-  day: TripDay | null;
+  day: Pick<TripDay, 'id' | 'departureTime' | 'returnTime'> | null;
   onClose: () => void;
+  /** Fecha o diálogo e leva ao roteiro gerado. */
+  onViewResult?: () => void;
 }
 
 export default function GenerateItineraryDialog({
@@ -28,6 +30,7 @@ export default function GenerateItineraryDialog({
   revision,
   day,
   onClose,
+  onViewResult,
 }: Props) {
   const [departureTime, setDepartureTime] = useState(
     day?.departureTime.slice(0, 5) ?? '',
@@ -77,9 +80,10 @@ export default function GenerateItineraryDialog({
           <button
             type="button"
             className="form-button button-primary"
-            onClick={onClose}
+            onClick={onViewResult ?? onClose}
+            data-initial-focus
           >
-            Fechar
+            {onViewResult ? 'Ver roteiro' : 'Fechar'}
           </button>
         </>
       ) : (
@@ -93,8 +97,8 @@ export default function GenerateItineraryDialog({
         >
           <p>
             {day
-              ? 'O roteiro usa os itens do carrinho atribuídos a este dia.'
-              : 'Os itens globais do carrinho serão distribuídos entre os dias da viagem.'}
+              ? 'O roteiro usa os itens do carrinho atribuídos a este dia, na melhor ordem de visita.'
+              : 'Os itens do carrinho sem dia definido serão distribuídos entre os dias, e cada dia terá as visitas ordenadas por proximidade e horários.'}
           </p>
           {day && (
             <fieldset
@@ -156,7 +160,7 @@ export default function GenerateItineraryDialog({
                 type="button"
                 className="form-button button-primary"
                 pending={reload.isPending}
-                pendingLabel="Recarregando..."
+                pendingLabel="Recarregando…"
                 onClick={() => reload.mutate()}
               >
                 Recarregar roteiro
@@ -167,7 +171,7 @@ export default function GenerateItineraryDialog({
                 className="form-button button-primary"
                 disabled={denied}
                 pending={generation.isPending}
-                pendingLabel="Gerando..."
+                pendingLabel="Gerando…"
               >
                 {replacement
                   ? 'Substituir roteiros'
@@ -208,13 +212,14 @@ const alertMessages = {
     'O item ficou no carrinho. Revise sua duração, restrição ou dia preferido.',
 } satisfies Record<GeneratedItinerary['alerts'][number]['code'], string>;
 
-function GenerationResult({ result }: { result: GeneratedItinerary }) {
+export function GenerationResult({ result }: { result: GeneratedItinerary }) {
   const dates = new Map(
     result.days.map(({ id, date }) => [id, formatTripPeriod(date, date)]),
   );
   return (
     <>
       <p role="status">Geração concluída.</p>
+      <p>Revise cada dia no roteiro diário e ajuste o que precisar.</p>
       {result.totals.length > 0 && (
         <ul aria-label="Totais por dia">
           {result.totals.map((total) => (

@@ -26,6 +26,7 @@ import {
   buildDaySave,
   DayRevisionError,
   fromActivity,
+  isCatalogPlace,
   localTimeInputProps,
   timeValue,
   validateActivity,
@@ -49,6 +50,7 @@ interface Props {
   days: TripDaySummary[];
   onClose: () => void;
   onRefresh: () => Promise<unknown>;
+  notice?: string;
 }
 
 export default function TripDayEditor({
@@ -57,6 +59,7 @@ export default function TripDayEditor({
   days,
   onClose,
   onRefresh,
+  notice,
 }: Props) {
   const { day } = source;
   const [departureTime, setDeparture] = useState(day.departureTime);
@@ -149,6 +152,7 @@ export default function TripDayEditor({
         key: item.id,
         dayId: day.id,
         cartItemId: item.id,
+        placeId: item.placeId,
         assignedDayId: item.dayId,
         name: item.name,
         description: item.description ?? '',
@@ -224,6 +228,7 @@ export default function TripDayEditor({
       <h2 id="trip-day-editor-title">
         Editar roteiro · {formatTripPeriod(day.date, day.date)}
       </h2>
+      {notice && <p className="trip-schedule__notice">{notice}</p>}
       <form className="trip-schedule__form" onSubmit={submit}>
         <fieldset
           className="trip-schedule__form"
@@ -266,7 +271,7 @@ export default function TripDayEditor({
             </button>
           </div>
           {cart.isPending && (
-            <LoadingState>Carregando itens do carrinho...</LoadingState>
+            <LoadingState>Carregando itens do carrinho…</LoadingState>
           )}
           {cart.isError && (
             <ErrorState onRetry={() => void cart.refetch()}>
@@ -350,7 +355,7 @@ export default function TripDayEditor({
               className="form-button button-primary"
               type="button"
               pending={reload.isPending}
-              pendingLabel="Recarregando..."
+              pendingLabel="Recarregando…"
               onClick={() => reload.mutate()}
             >
               Recarregar roteiro
@@ -360,7 +365,7 @@ export default function TripDayEditor({
               className="form-button button-primary"
               type="submit"
               pending={save.isPending}
-              pendingLabel="Salvando..."
+              pendingLabel="Salvando…"
             >
               {confirmation ? 'Confirmar avisos e salvar' : 'Salvar roteiro'}
             </ActionButton>
@@ -462,36 +467,42 @@ function ActivityFields({
           }
         />
       </label>
-      <div className="trip-schedule__fields">
-        <label>
-          Latitude <span>(opcional)</span>
-          <input
-            className="form-control"
-            type="number"
-            step="0.000001"
-            min="-90"
-            max="90"
-            value={draft.latitude}
-            onChange={(event) =>
-              onChange({ ...draft, latitude: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Longitude <span>(opcional)</span>
-          <input
-            className="form-control"
-            type="number"
-            step="0.000001"
-            min="-180"
-            max="180"
-            value={draft.longitude}
-            onChange={(event) =>
-              onChange({ ...draft, longitude: event.target.value })
-            }
-          />
-        </label>
-      </div>
+      {isCatalogPlace(draft) ? (
+        <p className="trip-schedule__location-note">
+          A localização vem do catálogo de lugares e não pode ser alterada.
+        </p>
+      ) : (
+        <div className="trip-schedule__fields">
+          <label>
+            Latitude <span>(opcional)</span>
+            <input
+              className="form-control"
+              type="number"
+              step="0.000001"
+              min="-90"
+              max="90"
+              value={draft.latitude}
+              onChange={(event) =>
+                onChange({ ...draft, latitude: event.target.value })
+              }
+            />
+          </label>
+          <label>
+            Longitude <span>(opcional)</span>
+            <input
+              className="form-control"
+              type="number"
+              step="0.000001"
+              min="-180"
+              max="180"
+              value={draft.longitude}
+              onChange={(event) =>
+                onChange({ ...draft, longitude: event.target.value })
+              }
+            />
+          </label>
+        </div>
+      )}
       {days.length > 1 && !draft.assignedDayId && (
         <label>
           Dia da atividade

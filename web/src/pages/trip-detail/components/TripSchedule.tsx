@@ -8,6 +8,7 @@ import {
 } from '../../../components/request-state/RequestState';
 import { useSession } from '../../../providers/session';
 import type {
+  TripDay,
   TripDayResponse,
   TripDaySummary,
 } from '../../../resources/api/days/contract';
@@ -17,105 +18,128 @@ import {
   useTripDays,
 } from '../../../resources/api/days/queries';
 import { clearTripDay } from '../../../resources/api/days/services';
-import { tripDiscoveryKeys } from '../../../resources/api/trip-discovery/queries';
-import { formatDayLabel } from '../../../resources/api/trips/itinerary';
+import {
+  tripDiscoveryKeys,
+  useTripCart,
+} from '../../../resources/api/trip-discovery/queries';
+import { formatDuration } from '../../../resources/api/trips/itinerary';
 import { formatTripPeriod } from '../../../resources/api/trips/tripValidation';
 import { ApiError } from '../../../resources/client/http';
+import DayView from './DayView';
 import DayWarnings from './DayWarnings';
 import GenerateItineraryDialog from './GenerateItineraryDialog';
-import DayView from './DayView';
+import { buildRouteLegs, formatDistance, sumLegs } from './routeEstimate';
+import {
+  formatLongDay,
+  formatShortDay,
+  ITINERARY_TITLE_ID,
+} from './showItinerary';
 import TripDayEditor from './TripDayEditor';
-import TripItineraries from './TripItineraries';
 import '../schedule.css';
 
-interface Props {
-  tripId: string;
-  startDate?: string;
-  endDate?: string;
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
-export default function TripSchedule({ tripId, startDate, endDate }: Props) {
+export default function TripSchedule({ tripId }: { tripId: string }) {
   const [selectedId, setSelectedId] = useState('');
-  const [generation, setGeneration] = useState<{
-    revision: number;
-    day: TripDayResponse['day'] | null;
-  } | null>(null);
+  const [generating, setGenerating] = useState<TripDayResponse | null>(null);
   const query = useTripDays(tripId);
   const days = query.data?.days ?? [];
   const activeId = days.find(({ id }) => id === selectedId)?.id ?? days[0]?.id;
 
   return (
-    <div className="trip-schedule">
-      <section
-        className="trip-detail__panel trip-schedule__section"
-        aria-labelledby="trip-days-title"
-      >
-        <div className="trip-schedule__header">
-          <h2 className="trip-detail__panel-title" id="trip-days-title">
-            Roteiro diário
+    <section className="trip-roteiro" aria-labelledby={ITINERARY_TITLE_ID}>
+      <header className="trip-roteiro__header">
+        <div>
+          <p className="trip-roteiro__eyebrow">Seu roteiro</p>
+          <h2
+            className="trip-roteiro__title"
+            id={ITINERARY_TITLE_ID}
+            tabIndex={-1}
+          >
+            Roteiro da viagem
           </h2>
-          {query.data && days.length > 0 && (
-            <button
-              className="form-button button-secondary"
-              type="button"
-              onClick={() =>
-                setGeneration({ revision: query.data.revision, day: null })
-              }
-            >
-              Gerar roteiros da viagem
-            </button>
-          )}
         </div>
-        {query.isPending && (
-          <LoadingState>Carregando dias da viagem...</LoadingState>
-        )}
-        {query.isError && (
-          <ErrorState onRetry={() => void query.refetch()}>
-            Não foi possível carregar os dias da viagem.
-          </ErrorState>
-        )}
-        {query.data && days.length === 0 && (
-          <p role="status">Nenhum dia disponível nesta viagem.</p>
-        )}
-        {activeId && (
-          <>
-            <nav className="trip-detail__days" aria-label="Dias da viagem">
-              {days.map(({ id }, index) => (
-                <button
-                  key={id}
-                  className="trip-detail__day-button"
-                  type="button"
-                  aria-pressed={id === activeId}
-                  onClick={() => setSelectedId(id)}
-                >
-                  {formatDayLabel(days[0].date, index + 1)}
-                </button>
-              ))}
-            </nav>
-            <SelectedDay
-              key={activeId}
-              tripId={tripId}
-              dayId={activeId}
-              days={days}
-              onGenerate={setGeneration}
-            />
-          </>
-        )}
-      </section>
-      {generation && (
+        <a className="trip-roteiro__planner-link" href="#trip-planner">
+          Montar ou gerar roteiro
+          <span aria-hidden="true"> ↓</span>
+        </a>
+      </header>
+
+      {query.isPending && (
+        <LoadingState>Carregando dias da viagem…</LoadingState>
+      )}
+      {query.isError && (
+        <ErrorState onRetry={() => void query.refetch()}>
+          Não foi possível carregar os dias da viagem.
+        </ErrorState>
+      )}
+      {query.data && days.length === 0 && (
+        <p role="status">Nenhum dia disponível nesta viagem.</p>
+      )}
+      {activeId && (
+        <>
+          <nav className="trip-roteiro__days" aria-label="Dias da viagem">
+            {days.map(({ id, date, activityCount }, index) => (
+              <button
+                key={id}
+                className="trip-roteiro__day"
+                type="button"
+                aria-pressed={id === activeId}
+                onClick={() => setSelectedId(id)}
+              >
+                <span className="trip-roteiro__day-number">
+                  Dia {index + 1}
+                </span>
+                <span className="trip-roteiro__day-date">
+                  {formatShortDay(date)}
+                </span>
+                <span className="trip-roteiro__day-count">
+                  {activityCount === 0
+                    ? 'Sem visitas'
+                    : plural(activityCount, 'visita', 'visitas')}
+                </span>
+              </button>
+            ))}
+          </nav>
+          <SelectedDay
+            key={activeId}
+            tripId={tripId}
+            dayId={activeId}
+            days={days}
+            onGenerate={setGenerating}
+          />
+        </>
+      )}
+      {generating && (
         <GenerateItineraryDialog
           tripId={tripId}
-          revision={generation.revision}
-          day={generation.day}
-          onClose={() => setGeneration(null)}
+          revision={generating.revision}
+          day={generating.day}
+          onClose={() => setGenerating(null)}
         />
       )}
-      <TripItineraries
-        tripId={tripId}
-        startDate={startDate}
-        endDate={endDate}
-      />
-    </div>
+    </section>
+  );
+}
+
+function DayStats({ day }: { day: TripDay }) {
+  const totals = sumLegs(buildRouteLegs(day.activities));
+  return (
+    <ul className="trip-roteiro__stats" aria-label="Resumo do dia">
+      <li>
+        Saída {day.departureTime.slice(0, 5)} · Retorno{' '}
+        {day.returnTime.slice(0, 5)}
+      </li>
+      <li>{plural(day.activities.length, 'visita', 'visitas')}</li>
+      {totals.minutes > 0 && (
+        <li>
+          {formatDistance(totals.distanceKm)} · {formatDuration(totals.minutes)}{' '}
+          de deslocamento
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -133,7 +157,11 @@ function SelectedDay({
   const { uid } = useSession();
   const client = useQueryClient();
   const query = useTripDay(tripId, dayId);
-  const [editing, setEditing] = useState<TripDayResponse | null>(null);
+  const cart = useTripCart(tripId);
+  const [editing, setEditing] = useState<{
+    source: TripDayResponse;
+    notice?: string;
+  } | null>(null);
   const [clearing, setClearing] = useState<TripDayResponse | null>(null);
 
   async function refreshDays() {
@@ -153,7 +181,7 @@ function SelectedDay({
   }
 
   if (query.isPending)
-    return <LoadingState>Carregando roteiro do dia...</LoadingState>;
+    return <LoadingState>Carregando roteiro do dia…</LoadingState>;
   if (query.isError)
     return (
       <ErrorState onRetry={() => void query.refetch()}>
@@ -161,43 +189,98 @@ function SelectedDay({
       </ErrorState>
     );
   const { day } = query.data;
+  const dayItems =
+    cart.data?.days.find((item) => item.dayId === day.id)?.items.length ?? 0;
+  const globalItems = cart.data?.global.length ?? 0;
+  const isEmpty = day.activities.length === 0;
 
   return (
     <>
-      <div className="trip-schedule__header">
-        <h3>{formatTripPeriod(day.date, day.date)}</h3>
-        <div className="trip-schedule__actions">
-          <button
-            className="form-button button-secondary"
-            type="button"
-            onClick={() => onGenerate(query.data)}
-          >
-            Gerar roteiro do dia
-          </button>
-          <button
-            className="form-button button-primary"
-            type="button"
-            onClick={() => setEditing(query.data)}
-          >
-            {day.activities.length === 0 ? 'Montar roteiro' : 'Editar roteiro'}
-          </button>
-          {day.activities.length > 0 && (
+      <div className="trip-roteiro__day-bar">
+        <div>
+          <h3 className="trip-roteiro__day-title">{formatLongDay(day.date)}</h3>
+          <DayStats day={day} />
+        </div>
+        {!isEmpty && (
+          <div className="trip-roteiro__toolbar">
             <button
               className="form-button button-secondary"
+              type="button"
+              onClick={() => setEditing({ source: query.data })}
+            >
+              Editar dia
+            </button>
+            <button
+              className="trip-schedule__text-button"
               type="button"
               onClick={() => setClearing(query.data)}
             >
               Limpar dia
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-      <DayWarnings warnings={day.warnings} days={days} />
-      <DayView day={day} tripId={tripId} />
+      {isEmpty ? (
+        <div className="trip-roteiro__empty">
+          <p className="trip-roteiro__empty-title">
+            Nenhuma visita neste dia ainda.
+          </p>
+          <p>
+            {dayItems > 0
+              ? `${plural(dayItems, 'item do carrinho está reservado', 'itens do carrinho estão reservados')} para este dia. Gere o roteiro para organizá-los.`
+              : globalItems > 0
+                ? 'Seu carrinho tem atrações esperando. Gere o roteiro da viagem para distribuí-las entre os dias.'
+                : 'Escolha atrações ou peça um roteiro surpresa no planejamento, logo abaixo.'}
+          </p>
+          <div className="trip-schedule__actions">
+            {dayItems > 0 ? (
+              <button
+                className="form-button button-primary"
+                type="button"
+                onClick={() => onGenerate(query.data)}
+              >
+                Gerar roteiro deste dia
+              </button>
+            ) : (
+              <a
+                className="form-button button-primary"
+                href={globalItems > 0 ? '#trip-generate' : '#trip-planner'}
+              >
+                {globalItems > 0
+                  ? 'Ir para Gerar o roteiro'
+                  : 'Começar a planejar'}
+              </a>
+            )}
+            <button
+              className="form-button button-secondary"
+              type="button"
+              onClick={() => setEditing({ source: query.data })}
+            >
+              Adicionar visitas manualmente
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <DayWarnings warnings={day.warnings} days={days} />
+          <DayView
+            day={day}
+            tripId={tripId}
+            onApplyOrder={(activities) =>
+              setEditing({
+                source: { ...query.data, day: { ...day, activities } },
+                notice:
+                  'Aplicamos a ordem sugerida e recalculamos os horários com o deslocamento estimado. Revise e salve para confirmar.',
+              })
+            }
+          />
+        </>
+      )}
       {editing && (
         <TripDayEditor
           tripId={tripId}
-          source={editing}
+          source={editing.source}
+          notice={editing.notice}
           days={days}
           onClose={() => setEditing(null)}
           onRefresh={refreshAfterSave}
@@ -275,7 +358,7 @@ function ClearDayDialog({
             className="form-button button-primary"
             type="button"
             pending={reload.isPending}
-            pendingLabel="Recarregando..."
+            pendingLabel="Recarregando…"
             onClick={() => reload.mutate()}
           >
             Recarregar roteiro
@@ -285,7 +368,7 @@ function ClearDayDialog({
             className="form-button trip-schedule__danger"
             type="button"
             pending={deletion.isPending}
-            pendingLabel="Limpando..."
+            pendingLabel="Limpando…"
             onClick={() => deletion.mutate()}
           >
             Limpar atividades

@@ -21,12 +21,44 @@ interface DestinationPickerProps {
 }
 
 const manualFields = [
-  { name: 'name', label: 'Nome da localidade', maxLength: 120 },
-  { name: 'municipality', label: 'Município (opcional)', maxLength: 120 },
-  { name: 'region', label: 'Região (opcional)', maxLength: 120 },
-  { name: 'countryCode', label: 'Código do país', maxLength: 2 },
-  { name: 'latitude', label: 'Latitude', min: -90, max: 90 },
-  { name: 'longitude', label: 'Longitude', min: -180, max: 180 },
+  {
+    name: 'name',
+    label: 'Nome da localidade',
+    maxLength: 120,
+    placeholder: 'Ex.: Copacabana…',
+  },
+  {
+    name: 'municipality',
+    label: 'Município (opcional)',
+    maxLength: 120,
+    placeholder: 'Ex.: Rio de Janeiro…',
+  },
+  {
+    name: 'region',
+    label: 'Região (opcional)',
+    maxLength: 120,
+    placeholder: 'Ex.: RJ…',
+  },
+  {
+    name: 'countryCode',
+    label: 'Código do país',
+    maxLength: 2,
+    placeholder: 'Ex.: BR…',
+  },
+  {
+    name: 'latitude',
+    label: 'Latitude',
+    min: -90,
+    max: 90,
+    placeholder: 'Ex.: -22.9711…',
+  },
+  {
+    name: 'longitude',
+    label: 'Longitude',
+    min: -180,
+    max: 180,
+    placeholder: 'Ex.: -43.1822…',
+  },
 ] as const;
 
 function formatDestination(destination: Omit<Destination, 'id'>) {
@@ -114,6 +146,7 @@ function ManualDestination({
                 className="form-control"
                 id={inputId}
                 type={numeric ? 'number' : 'text'}
+                placeholder={field.placeholder}
                 {...(numeric
                   ? { min: field.min, max: field.max, step: 'any' }
                   : { maxLength: field.maxLength })}
@@ -254,6 +287,7 @@ export default function DestinationPicker({
                     id={`${id}-name`}
                     className="form-control"
                     type="search"
+                    placeholder="Digite uma cidade, ex.: Rio de Janeiro…"
                     maxLength={100}
                     value={query}
                     onChange={(event) => {
@@ -270,7 +304,7 @@ export default function DestinationPicker({
                   <input
                     id={`${id}-country`}
                     className="form-control"
-                    placeholder="BR"
+                    placeholder="Ex.: BR para Brasil…"
                     maxLength={2}
                     value={country}
                     onChange={(event) => {
