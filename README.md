@@ -182,6 +182,7 @@ O contrato da API está espelhado localmente em [docs/openapi.yaml](docs/openapi
 | --- | --- |
 | [Especificação do projeto](docs/especificacao-do-projeto.md) | 15 Requisitos Funcionais do Plano B (`RF-01`–`RF-05`, `RF-08`–`RF-17`). |
 | [Contrato da API (OpenAPI)](docs/openapi.yaml) | Espelho somente-leitura do contrato do backend. |
+| [Arquitetura](docs/arquitetura/README.md) | Visão geral do sistema (igual à do backend) e arquitetura detalhada do frontend, com diagramas. |
 | [Arquitetura do frontend](docs/frontend-architecture.md) | Estrutura de pastas, rotas, cliente HTTP e TanStack Query. |
 | [Autenticação](docs/authentication.md) | Cadastro sequencial, compensação, login e sessão Firebase. |
 | [Sistema visual](docs/design-system.md) | Paleta TripShare Coral, tipografia, composição e acessibilidade. |
